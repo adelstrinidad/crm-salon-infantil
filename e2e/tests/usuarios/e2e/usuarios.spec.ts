@@ -95,7 +95,9 @@ test.describe("Usuarios", () => {
       });
 
       await test.step("Then their next navigation lands on the login screen", async () => {
-        await guest.page.goto(Routes.CLIENTES);
+        // A screen PERSONAL may open: a forbidden one would answer 404 at the
+        // proxy before the deactivation check runs.
+        await guest.page.goto(Routes.CALENDARIO);
         await guest.page.waitForURL(`**${Routes.LOGIN}`);
         await expect(guest.loginPage.submitButton).toBeVisible();
       });

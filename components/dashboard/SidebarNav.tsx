@@ -22,11 +22,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@/lib/auth/roles";
+import { canAccessRoute } from "@/lib/auth/routeAccess";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
-// `roles` limits a group to those roles; omitted = everyone. Full per-role
-// filtering of the nav is RBAC phase 1 — this only hides user management.
-type NavGroup = { label: string; items: NavItem[]; roles?: UserRole[] };
+type NavGroup = { label: string; items: NavItem[] };
 
 const groups: NavGroup[] = [
   {
@@ -65,7 +64,6 @@ const groups: NavGroup[] = [
   },
   {
     label: "Administración",
-    roles: ["ADMIN"],
     items: [{ href: "/usuarios", label: "Usuarios", icon: ShieldCheck }],
   },
 ];
@@ -93,7 +91,11 @@ export function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const visibleGroups = groups.filter((g) => !g.roles || g.roles.includes(role));
+  // Same map as the proxy, so the nav never links to a screen that would 404.
+  // A group left with no items loses its header too.
+  const visibleGroups = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => canAccessRoute(i.href, role)) }))
+    .filter((g) => g.items.length > 0);
   const allHrefs = visibleGroups.flatMap((g) => g.items.map((i) => i.href));
 
   return (
