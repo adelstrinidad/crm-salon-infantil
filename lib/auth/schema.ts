@@ -7,6 +7,11 @@ export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 export const MAX_EMAIL_LENGTH = 254; // RFC 5321 maximum
 
+// Personal approval codes (one per ADMIN/SUPERVISOR) authorize voids, payment
+// reversals and the "con código" password reset.
+export const MIN_APPROVAL_CODE_LENGTH = 6;
+export const MAX_APPROVAL_CODE_LENGTH = 64;
+
 export const passwordField = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`)
@@ -19,13 +24,17 @@ export const passwordsMatch = {
 export const passwordsMatchCheck = (v: { password: string; confirmPassword: string }) =>
   v.password === v.confirmPassword;
 
-// Reset with the manager approval code — the self-service route for someone
-// locked out of the account but present at the venue. With several users the
-// email says WHICH account the code is unlocking.
-export const managerCodeResetSchema = z
+// Reset with one's OWN approval code — the self-service route for an ADMIN or
+// SUPERVISOR locked out of their account but present at the venue. The email
+// names the account and the code must be that same account's code. PERSONAL
+// users have no code: an admin sets their password from /usuarios.
+export const approvalCodeResetSchema = z
   .object({
     email: z.string().email("Email inválido").max(MAX_EMAIL_LENGTH, "Email inválido"),
-    managerCode: z.string().min(1, "El código de encargado es requerido"),
+    approvalCode: z
+      .string()
+      .min(1, "El código de aprobación es requerido")
+      .max(MAX_APPROVAL_CODE_LENGTH, "Código de aprobación inválido"),
     password: passwordField,
     confirmPassword: z.string(),
   })
@@ -40,47 +49,73 @@ export const tokenResetSchema = z
   })
   .refine(passwordsMatchCheck, passwordsMatch);
 
-// Rotating the manager code requires the CURRENT one: it is the second factor
-// that authorizes voids and payment reversals, so a logged-in session alone must
-// not be enough to replace it.
-export const MIN_MANAGER_CODE_LENGTH = 6;
-export const MAX_MANAGER_CODE_LENGTH = 64;
-
-const managerCode = z
+const approvalCode = z
   .string()
-  .min(MIN_MANAGER_CODE_LENGTH, `El código debe tener al menos ${MIN_MANAGER_CODE_LENGTH} caracteres`)
-  .max(MAX_MANAGER_CODE_LENGTH, `El código no puede superar los ${MAX_MANAGER_CODE_LENGTH} caracteres`);
+  .min(MIN_APPROVAL_CODE_LENGTH, `El código debe tener al menos ${MIN_APPROVAL_CODE_LENGTH} caracteres`)
+  .max(MAX_APPROVAL_CODE_LENGTH, `El código no puede superar los ${MAX_APPROVAL_CODE_LENGTH} caracteres`);
 
-export const changeManagerCodeSchema = z
-  .object({
-    currentCode: z.string().min(1, "El código actual es requerido"),
-    code: managerCode,
-    confirmCode: z.string(),
-  })
-  .refine((v) => v.code === v.confirmCode, {
-    message: "Los códigos no coinciden",
-    path: ["confirmCode"],
-  });
+const codesMatch = {
+  message: "Los códigos no coinciden",
+  path: ["confirmCode"],
+};
+const codesMatchCheck = (v: { code: string; confirmCode: string }) => v.code === v.confirmCode;
 
-// Setting the manager code through an emailed link: no current code, the link
+// Setting your own code from /cuenta. Rotating requires the CURRENT one, so a
+// logged-in session alone cannot replace the factor that authorizes voids and
+// reversals. A first-time set has nothing older to prove, so only the session
+// stands behind it and the field is not asked for.
+export function changeApprovalCodeSchema(hasCode: boolean) {
+  return z
+    .object({
+      currentCode: z.string().max(MAX_APPROVAL_CODE_LENGTH, "Código actual inválido").optional(),
+      code: approvalCode,
+      confirmCode: z.string(),
+    })
+    .refine((v) => !hasCode || !!v.currentCode, {
+      message: "El código actual es requerido",
+      path: ["currentCode"],
+    })
+    .refine(codesMatchCheck, codesMatch);
+}
+
+// Setting your own code through an emailed link: no current code, the link
 // itself is the proof.
-export const managerCodeTokenSchema = z
+export const approvalCodeTokenSchema = z
   .object({
     token: z.string().min(1, "Enlace inválido"),
-    code: managerCode,
+    code: approvalCode,
     confirmCode: z.string(),
   })
-  .refine((v) => v.code === v.confirmCode, {
-    message: "Los códigos no coinciden",
-    path: ["confirmCode"],
-  });
+  .refine(codesMatchCheck, codesMatch);
+
+// What every approval-gated operation carries: WHO authorizes (any active
+// ADMIN/SUPERVISOR with a code, not necessarily the event's supervisor) and
+// that person's code. Spread into each operation's own schema.
+export const approvalShape = {
+  approverId: z.string().min(1, "Elegí quién autoriza"),
+  code: z
+    .string()
+    .min(1, "Ingresá el código de aprobación")
+    .max(MAX_APPROVAL_CODE_LENGTH, "Código de aprobación inválido"),
+};
+export const approvalInputSchema = z.object(approvalShape);
+
+// Where the approval dialog was opened from, so the server can prefill the
+// event's supervisor. A payment reversal names its line and the server resolves
+// the event (if any) from it — the client never claims who is in charge.
+export const approvalContextSchema = z.union([
+  z.object({ eventId: z.string().min(1) }),
+  z.object({ reversal: z.object({ kind: z.string().min(1), id: z.string().min(1) }) }),
+]);
 
 export const requestResetSchema = z.object({
   email: z.string().email("Email inválido").max(MAX_EMAIL_LENGTH, "Email inválido"),
 });
 
-export type ManagerCodeResetInput = z.infer<typeof managerCodeResetSchema>;
+export type ApprovalCodeResetInput = z.infer<typeof approvalCodeResetSchema>;
 export type TokenResetInput = z.infer<typeof tokenResetSchema>;
 export type RequestResetInput = z.infer<typeof requestResetSchema>;
-export type ChangeManagerCodeInput = z.infer<typeof changeManagerCodeSchema>;
-export type ManagerCodeTokenInput = z.infer<typeof managerCodeTokenSchema>;
+export type ChangeApprovalCodeInput = z.infer<ReturnType<typeof changeApprovalCodeSchema>>;
+export type ApprovalCodeTokenInput = z.infer<typeof approvalCodeTokenSchema>;
+export type ApprovalInput = z.infer<typeof approvalInputSchema>;
+export type ApprovalContext = z.infer<typeof approvalContextSchema>;

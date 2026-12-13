@@ -14,6 +14,7 @@ The admin acts in the stored admin session; the managed user acts in the
 | Admin sets a user's password; user logs in with it | `@e2e` | Recovery without email |
 | Duplicate email refused | `@regression` | Unique account per email |
 | Admin cannot demote themselves | `@regression` | Lockout guard |
+| New SUPERVISOR sets a first approval code in /cuenta (no current code asked) and voids a consumo on an event the admin started, picking themselves in "Supervisor" (`tests/auth/e2e/aprobacion-supervisor.spec.ts`) | `@e2e` | One code per supervisor; the event keeps its supervisor (admin still preselected) |
 
 **Data**: `generateUsuario()` — unique email/name per run (stateful dev.db).
 Created users accumulate in dev.db; they are harmless (unique emails).

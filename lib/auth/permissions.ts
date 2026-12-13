@@ -5,7 +5,7 @@
 // `roles`    — the roles allowed to run the action at all.
 // `approval` — the action additionally needs a supervisor/admin approval code.
 //              Metadata only here: requirePermission() checks the role, and the
-//              code itself is verified inside the action (verifyManagerCode).
+//              code itself is verified inside the action (verifyApprovalCode).
 //
 // Rows marked "not wired yet" describe actions §5 plans but that are not
 // enforced (or do not exist) today; they live here so the matrix stays in one

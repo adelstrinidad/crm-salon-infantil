@@ -2,9 +2,10 @@ import { test, expect } from "../../../fixtures/pom/test-options";
 import { generateEvento } from "../../../test-data/factories/eventos/evento.factory";
 import { generatePrestador } from "../../../test-data/factories/prestadores/prestador.factory";
 import { MANAGER_CODE } from "../../../config/credentials";
+import { Messages } from "../../../enums/app/messages";
 
 // Reverse a settled payment ("Anular pago") inline from the event detail. A paid
-// prestador line exposes "Anular pago"; reversing it (manager code + reason)
+// prestador line exposes "Anular pago"; reversing it (approver + code + reason)
 // returns the row to pending and posts a compensating "Reversión de pago"
 // movement, leaving the original EGRESO intact.
 test.describe("Eventos — anular pago de prestador", () => {
@@ -71,7 +72,7 @@ test.describe("Eventos — anular pago de prestador", () => {
 
       await test.step("Then it is rejected and the line stays Pagado", async () => {
         await expect(
-          eventoDetailPage.rowByText(prestador.name).getByText("Código de encargado incorrecto"),
+          eventoDetailPage.rowByText(prestador.name).getByText(Messages.APPROVAL_INVALID),
         ).toBeVisible();
         await expect(eventoDetailPage.pagadoBadge(prestador.name)).toBeVisible();
       });

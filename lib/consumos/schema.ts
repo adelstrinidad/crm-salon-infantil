@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { REMOVAL_REASON_KEYS } from "./removalReasons";
+import { approvalShape } from "@/lib/auth/schema";
 
 export const TABLE_COUNT = 5;
 
@@ -46,14 +47,14 @@ export const consumoInputSchema = z
 
 export type ConsumoInput = z.infer<typeof consumoInputSchema>;
 
-// Voiding a captured line (anulación). Requires the manager approval code and
-// a reason; "otro" additionally requires free text. The reason drives stock
-// handling (see removalReasons.ts).
+// Voiding a captured line (anulación). Requires an approver + their approval
+// code and a reason; "otro" additionally requires free text. The reason drives
+// stock handling (see removalReasons.ts).
 export const consumoRemovalInputSchema = z
   .object({
     reason: z.enum(REMOVAL_REASON_KEYS),
     reasonText: z.string().trim().optional(),
-    managerCode: z.string().min(1, "Ingresá el código del encargado"),
+    ...approvalShape,
   })
   .refine((d) => d.reason !== "otro" || (d.reasonText && d.reasonText.length > 0), {
     message: "Detallá el motivo",

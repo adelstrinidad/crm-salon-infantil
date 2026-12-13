@@ -18,11 +18,13 @@ import {
   type ConsumoRemovalInput,
 } from "@/lib/consumos/schema";
 import { requirePermission } from "@/lib/auth/session";
-import { verifyManagerCode } from "@/lib/auth/managerCode";
+import { verifyApprovalCode, stampEventSupervisor, type Approver } from "@/lib/auth/approval";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
+// Approval-gated operations also report WHO authorized, for the audit trail.
+type ApprovedResult = { ok: true; approver: Approver } | { ok: false; error: string };
 
-function fail(e: unknown, fallback: string): ActionResult {
+function fail(e: unknown, fallback: string): { ok: false; error: string } {
   return { ok: false, error: e instanceof Error ? e.message : fallback };
 }
 
@@ -34,9 +36,11 @@ function revalidateEvent(eventId: string) {
 }
 
 export async function startConsumosAction(eventId: string): Promise<ActionResult> {
-  await requirePermission("consumo.iniciar");
+  const user = await requirePermission("consumo.iniciar");
   try {
     await startConsumos(eventId);
+    // Whoever starts the event is its supervisor from now on (one-time stamp).
+    await stampEventSupervisor(eventId, user);
   } catch (e) {
     return fail(e, "No se pudo iniciar el evento");
   }
@@ -62,13 +66,15 @@ export async function removeConsumoAction(
   eventId: string,
   consumoId: string,
   removal: ConsumoRemovalInput
-): Promise<ActionResult> {
+): Promise<ApprovedResult> {
   await requirePermission("consumo.anular");
   const parsed = consumoRemovalInputSchema.safeParse(removal);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
-  // Every void needs the manager's approval code — rate-limited server-side.
-  const approval = await verifyManagerCode(parsed.data.managerCode);
+  // Every void needs an approver's own code — the event's supervisor or any
+  // other ADMIN/SUPERVISOR; rate-limited per approver server-side. Approving
+  // does not change the event's supervisor.
+  const approval = await verifyApprovalCode(parsed.data.approverId, parsed.data.code);
   if (!approval.ok) return { ok: false, error: approval.error };
 
   try {
@@ -81,7 +87,7 @@ export async function removeConsumoAction(
   }
   revalidateEvent(eventId);
   revalidatePath("/insumos");
-  return { ok: true };
+  return { ok: true, approver: approval.approver };
 }
 
 export async function closeConsumosAction(eventId: string): Promise<ActionResult> {

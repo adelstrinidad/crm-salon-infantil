@@ -7,24 +7,26 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { managerCodeTokenSchema, type ManagerCodeTokenInput ,
-  MIN_MANAGER_CODE_LENGTH,
-  MAX_MANAGER_CODE_LENGTH,
+import {
+  approvalCodeTokenSchema,
+  type ApprovalCodeTokenInput,
+  MIN_APPROVAL_CODE_LENGTH,
+  MAX_APPROVAL_CODE_LENGTH,
 } from "@/lib/auth/schema";
-import { resetManagerCodeWithTokenAction, type ResetResult } from "@/lib/auth/actions";
+import { resetApprovalCodeWithTokenAction, type ResetResult } from "@/lib/auth/actions";
 
 export function NuevoCodigoForm({ token }: { token: string }) {
   const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const form = useForm<ManagerCodeTokenInput>({
-    resolver: zodResolver(managerCodeTokenSchema),
+  const form = useForm<ApprovalCodeTokenInput>({
+    resolver: zodResolver(approvalCodeTokenSchema),
     defaultValues: { token, code: "", confirmCode: "" },
   });
 
   const submit = form.handleSubmit(async (data) => {
     setServerError(null);
-    const result: ResetResult = await resetManagerCodeWithTokenAction(data);
+    const result: ResetResult = await resetApprovalCodeWithTokenAction(data);
     if (result.ok) setDone(true);
     else setServerError(result.error);
   });
@@ -32,7 +34,7 @@ export function NuevoCodigoForm({ token }: { token: string }) {
   if (done) {
     return (
       <div className="space-y-4">
-        <p className="text-sm">Listo: el código de encargado fue actualizado.</p>
+        <p className="text-sm">Listo: tu código de aprobación fue actualizado.</p>
         <Link href="/cuenta" className="block">
           <Button size="lg" className="w-full">
             Volver a Mi cuenta
@@ -51,7 +53,7 @@ export function NuevoCodigoForm({ token }: { token: string }) {
           id="code"
           secretLabel="Código nuevo"
           autoComplete="off"
-          maxLength={MAX_MANAGER_CODE_LENGTH}
+          maxLength={MAX_APPROVAL_CODE_LENGTH}
           aria-invalid={!!form.formState.errors.code}
           {...form.register("code")}
         />
@@ -59,7 +61,7 @@ export function NuevoCodigoForm({ token }: { token: string }) {
           <p className="text-sm text-destructive">{form.formState.errors.code.message}</p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Entre {MIN_MANAGER_CODE_LENGTH} y {MAX_MANAGER_CODE_LENGTH} caracteres
+            Entre {MIN_APPROVAL_CODE_LENGTH} y {MAX_APPROVAL_CODE_LENGTH} caracteres
           </p>
         )}
       </div>
@@ -69,7 +71,7 @@ export function NuevoCodigoForm({ token }: { token: string }) {
           id="confirmCode"
           secretLabel="Repetir código"
           autoComplete="off"
-          maxLength={MAX_MANAGER_CODE_LENGTH}
+          maxLength={MAX_APPROVAL_CODE_LENGTH}
           aria-invalid={!!form.formState.errors.confirmCode}
           {...form.register("confirmCode")}
         />

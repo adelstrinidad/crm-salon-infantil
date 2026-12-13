@@ -1,35 +1,74 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { changeManagerCodeSchema, type ChangeManagerCodeInput ,
-  MIN_MANAGER_CODE_LENGTH,
-  MAX_MANAGER_CODE_LENGTH,
+import {
+  changeApprovalCodeSchema,
+  type ChangeApprovalCodeInput,
+  MIN_APPROVAL_CODE_LENGTH,
+  MAX_APPROVAL_CODE_LENGTH,
 } from "@/lib/auth/schema";
-import { changeManagerCodeAction, requestManagerCodeResetAction } from "@/lib/auth/actions";
+import { changeApprovalCodeAction, requestApprovalCodeResetAction } from "@/lib/auth/actions";
 
-export function CambiarCodigoForm() {
+const EMPTY = { currentCode: "", code: "", confirmCode: "" };
+
+// Set (first time) or rotate (needs the current one) YOUR approval code. After
+// a first-time set the form is rebuilt as a rotation form (its schema now asks
+// for the current code); the success notice lives out here so it survives.
+export function CambiarCodigoForm({ hasCode }: { hasCode: boolean }) {
+  const router = useRouter();
+  const [hasCodeNow, setHasCodeNow] = useState(hasCode);
   const [done, setDone] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <CodeForm
+        key={String(hasCodeNow)}
+        hasCode={hasCodeNow}
+        onSubmitting={() => setDone(false)}
+        onSaved={() => {
+          setDone(true);
+          if (!hasCodeNow) {
+            setHasCodeNow(true);
+            router.refresh(); // the page copy above still says "todavía no tenés uno"
+          }
+        }}
+      />
+      {done && <p className="text-sm text-foreground font-medium">Código actualizado.</p>}
+    </div>
+  );
+}
+
+function CodeForm({
+  hasCode,
+  onSubmitting,
+  onSaved,
+}: {
+  hasCode: boolean;
+  onSubmitting: () => void;
+  onSaved: () => void;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [linkSent, setLinkSent] = useState(false);
   const [sendingLink, setSendingLink] = useState(false);
 
-  const form = useForm<ChangeManagerCodeInput>({
-    resolver: zodResolver(changeManagerCodeSchema),
-    defaultValues: { currentCode: "", code: "", confirmCode: "" },
+  const form = useForm<ChangeApprovalCodeInput>({
+    resolver: zodResolver(changeApprovalCodeSchema(hasCode)),
+    defaultValues: EMPTY,
   });
 
   const submit = form.handleSubmit(async (data) => {
     setServerError(null);
-    setDone(false);
-    const result = await changeManagerCodeAction(data);
+    onSubmitting();
+    const result = await changeApprovalCodeAction(data);
     if (result.ok) {
-      setDone(true);
-      form.reset({ currentCode: "", code: "", confirmCode: "" });
+      form.reset(EMPTY);
+      onSaved();
     } else {
       setServerError(result.error);
     }
@@ -37,27 +76,29 @@ export function CambiarCodigoForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4 max-w-sm" noValidate>
-      <div className="space-y-1">
-        <Label htmlFor="currentCode">Código actual</Label>
-        <PasswordInput
-          id="currentCode"
-          secretLabel="Código actual"
-          autoComplete="off"
-          maxLength={MAX_MANAGER_CODE_LENGTH}
-          aria-invalid={!!form.formState.errors.currentCode}
-          {...form.register("currentCode")}
-        />
-        {form.formState.errors.currentCode && (
-          <p className="text-sm text-destructive">{form.formState.errors.currentCode.message}</p>
-        )}
-      </div>
+      {hasCode && (
+        <div className="space-y-1">
+          <Label htmlFor="currentCode">Código actual</Label>
+          <PasswordInput
+            id="currentCode"
+            secretLabel="Código actual"
+            autoComplete="off"
+            maxLength={MAX_APPROVAL_CODE_LENGTH}
+            aria-invalid={!!form.formState.errors.currentCode}
+            {...form.register("currentCode")}
+          />
+          {form.formState.errors.currentCode && (
+            <p className="text-sm text-destructive">{form.formState.errors.currentCode.message}</p>
+          )}
+        </div>
+      )}
       <div className="space-y-1">
         <Label htmlFor="code">Código nuevo</Label>
         <PasswordInput
           id="code"
           secretLabel="Código nuevo"
           autoComplete="off"
-          maxLength={MAX_MANAGER_CODE_LENGTH}
+          maxLength={MAX_APPROVAL_CODE_LENGTH}
           aria-invalid={!!form.formState.errors.code}
           {...form.register("code")}
         />
@@ -65,7 +106,7 @@ export function CambiarCodigoForm() {
           <p className="text-sm text-destructive">{form.formState.errors.code.message}</p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Entre {MIN_MANAGER_CODE_LENGTH} y {MAX_MANAGER_CODE_LENGTH} caracteres
+            Entre {MIN_APPROVAL_CODE_LENGTH} y {MAX_APPROVAL_CODE_LENGTH} caracteres
           </p>
         )}
       </div>
@@ -75,7 +116,7 @@ export function CambiarCodigoForm() {
           id="confirmCode"
           secretLabel="Repetir código"
           autoComplete="off"
-          maxLength={MAX_MANAGER_CODE_LENGTH}
+          maxLength={MAX_APPROVAL_CODE_LENGTH}
           aria-invalid={!!form.formState.errors.confirmCode}
           {...form.register("confirmCode")}
         />
@@ -84,32 +125,33 @@ export function CambiarCodigoForm() {
         )}
       </div>
       {serverError && <p className="text-sm text-destructive font-medium">{serverError}</p>}
-      {done && <p className="text-sm text-foreground font-medium">Código actualizado.</p>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Guardando…" : "Cambiar código"}
+          {form.formState.isSubmitting ? "Guardando…" : hasCode ? "Cambiar código" : "Guardar código"}
         </Button>
         {/* The escape hatch when the current code is lost: a single-use link to
-            the account's email, the same anchor the password recovery uses. */}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={sendingLink || linkSent}
-          onClick={async () => {
-            setServerError(null);
-            setSendingLink(true);
-            const result = await requestManagerCodeResetAction();
-            setSendingLink(false);
-            if (result.ok) setLinkSent(true);
-            else setServerError(result.error);
-          }}
-        >
-          {sendingLink ? "Enviando…" : "¿Olvidaste el código?"}
-        </Button>
+            your own email, the same anchor the password recovery uses. */}
+        {hasCode && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={sendingLink || linkSent}
+            onClick={async () => {
+              setServerError(null);
+              setSendingLink(true);
+              const result = await requestApprovalCodeResetAction();
+              setSendingLink(false);
+              if (result.ok) setLinkSent(true);
+              else setServerError(result.error);
+            }}
+          >
+            {sendingLink ? "Enviando…" : "¿Olvidaste el código?"}
+          </Button>
+        )}
       </div>
       {linkSent && (
         <p className="text-sm">
-          Te enviamos un enlace al email de la cuenta para elegir un código nuevo. Vence en 1 hora.
+          Te enviamos un enlace a tu email para elegir un código nuevo. Vence en 1 hora.
         </p>
       )}
     </form>

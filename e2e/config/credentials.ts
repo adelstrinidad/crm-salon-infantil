@@ -13,6 +13,7 @@ export const AdminCredentials = {
   password: process.env.E2E_ADMIN_PASSWORD ?? "admin1234",
 } as const;
 
-// Manager approval code — gates voids, payment reversals and the manager-code
-// password reset. Must match MANAGER_CODE_HASH in the app's .env.
+// The suite admin's personal approval code — authorizes voids, payment
+// reversals and the "con código" password reset. On a fresh DB the oldest ADMIN
+// adopts MANAGER_CODE_HASH from the app's .env, so it must match that hash.
 export const MANAGER_CODE = process.env.E2E_MANAGER_CODE ?? "encargado1234";

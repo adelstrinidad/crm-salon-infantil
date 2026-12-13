@@ -23,7 +23,7 @@ test.describe("Recuperar contraseña", () => {
 
       await test.step("Then the recovery screen opens", async () => {
         await page.waitForURL(`**${Routes.RECUPERAR}`);
-        await expect(page.getByRole("tab", { name: "Código de encargado" })).toBeVisible();
+        await expect(page.getByRole("tab", { name: Messages.APPROVAL_CODE_TAB })).toBeVisible();
       });
     },
   );
@@ -44,7 +44,7 @@ test.describe("Recuperar contraseña", () => {
     await test.step("When the confirmation does not match", async () => {
       await recuperarPage.codigoTab.click();
       await recuperarPage.emailInput.fill(ADMIN_EMAIL);
-      await recuperarPage.managerCodeInput.fill(MANAGER_CODE);
+      await recuperarPage.approvalCodeInput.fill(MANAGER_CODE);
       await recuperarPage.passwordInput.fill(ADMIN_PASSWORD);
       await recuperarPage.confirmPasswordInput.fill(`${ADMIN_PASSWORD}-distinta`);
       await recuperarPage.submitButton.click();
@@ -56,30 +56,30 @@ test.describe("Recuperar contraseña", () => {
     });
   });
 
-  test("refuses a wrong manager code", { tag: "@e2e" }, async ({ page, recuperarPage }) => {
+  test("refuses a wrong approval code", { tag: "@e2e" }, async ({ page, recuperarPage }) => {
     await test.step("Given the recovery screen", async () => {
       await recuperarPage.open();
     });
 
-    await test.step("When submitting a wrong manager code", async () => {
-      await recuperarPage.resetWithManagerCode(ADMIN_EMAIL, "codigo-incorrecto", ADMIN_PASSWORD);
+    await test.step("When submitting a wrong approval code", async () => {
+      await recuperarPage.resetWithApprovalCode(ADMIN_EMAIL, "codigo-incorrecto", ADMIN_PASSWORD);
     });
 
     await test.step("Then the code is rejected", async () => {
-      await expect(page.getByText(Messages.MANAGER_CODE_INVALID)).toBeVisible();
+      await expect(page.getByText(Messages.APPROVAL_CODE_RESET_INVALID)).toBeVisible();
     });
   });
 
   test(
-    "resets the password with the manager code",
+    "resets the password with the user's own approval code",
     { tag: "@e2e" },
     async ({ page, recuperarPage }) => {
       await test.step("Given the recovery screen", async () => {
         await recuperarPage.open();
       });
 
-      await test.step("When submitting the manager code with a new password", async () => {
-        await recuperarPage.resetWithManagerCode(ADMIN_EMAIL, MANAGER_CODE, ADMIN_PASSWORD);
+      await test.step("When submitting the admin's approval code with a new password", async () => {
+        await recuperarPage.resetWithApprovalCode(ADMIN_EMAIL, MANAGER_CODE, ADMIN_PASSWORD);
       });
 
       await test.step("Then the password is updated and login is offered", async () => {

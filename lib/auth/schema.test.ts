@@ -1,24 +1,27 @@
 import { describe, it, expect } from "vitest";
 import {
-  managerCodeResetSchema,
+  approvalCodeResetSchema,
   tokenResetSchema,
   requestResetSchema,
-  changeManagerCodeSchema,
+  changeApprovalCodeSchema,
+  approvalCodeTokenSchema,
+  approvalInputSchema,
+  approvalContextSchema,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
-  MIN_MANAGER_CODE_LENGTH,
-  MAX_MANAGER_CODE_LENGTH,
+  MIN_APPROVAL_CODE_LENGTH,
+  MAX_APPROVAL_CODE_LENGTH,
   MAX_EMAIL_LENGTH,
 } from "./schema";
 
 const valid = "unaClaveSegura1";
 const short = "a".repeat(MIN_PASSWORD_LENGTH - 1);
 
-describe("managerCodeResetSchema", () => {
+describe("approvalCodeResetSchema", () => {
   it("requires the email of the account to unlock (several users now)", () => {
-    const parsed = managerCodeResetSchema.safeParse({
+    const parsed = approvalCodeResetSchema.safeParse({
       email: "no-es-un-email",
-      managerCode: "codigo-de-prueba",
+      approvalCode: "codigo-de-prueba",
       password: valid,
       confirmPassword: valid,
     });
@@ -27,9 +30,9 @@ describe("managerCodeResetSchema", () => {
   });
 
   it("accepts a code with matching passwords", () => {
-    const parsed = managerCodeResetSchema.safeParse({
+    const parsed = approvalCodeResetSchema.safeParse({
       email: "dueno@salon.local",
-      managerCode: "codigo-de-prueba",
+      approvalCode: "codigo-de-prueba",
       password: valid,
       confirmPassword: valid,
     });
@@ -37,9 +40,9 @@ describe("managerCodeResetSchema", () => {
   });
 
   it("rejects mismatched passwords on the confirm field", () => {
-    const parsed = managerCodeResetSchema.safeParse({
+    const parsed = approvalCodeResetSchema.safeParse({
       email: "dueno@salon.local",
-      managerCode: "codigo-de-prueba",
+      approvalCode: "codigo-de-prueba",
       password: valid,
       confirmPassword: `${valid}x`,
     });
@@ -51,9 +54,9 @@ describe("managerCodeResetSchema", () => {
   });
 
   it("rejects a password shorter than the minimum", () => {
-    const parsed = managerCodeResetSchema.safeParse({
+    const parsed = approvalCodeResetSchema.safeParse({
       email: "dueno@salon.local",
-      managerCode: "codigo-de-prueba",
+      approvalCode: "codigo-de-prueba",
       password: short,
       confirmPassword: short,
     });
@@ -63,10 +66,10 @@ describe("managerCodeResetSchema", () => {
     }
   });
 
-  it("rejects an empty manager code", () => {
-    const parsed = managerCodeResetSchema.safeParse({
+  it("rejects an empty approval code", () => {
+    const parsed = approvalCodeResetSchema.safeParse({
       email: "dueno@salon.local",
-      managerCode: "",
+      approvalCode: "",
       password: valid,
       confirmPassword: valid,
     });
@@ -88,23 +91,23 @@ describe("tokenResetSchema", () => {
   });
 });
 
-describe("changeManagerCodeSchema", () => {
+describe("changeApprovalCodeSchema (rotation)", () => {
   const code = "codigo-nuevo";
 
   it("accepts the current code plus a matching new one", () => {
     expect(
-      changeManagerCodeSchema.safeParse({ currentCode: "actual", code, confirmCode: code }).success
+      changeApprovalCodeSchema(true).safeParse({ currentCode: "actual", code, confirmCode: code }).success
     ).toBe(true);
   });
 
   it("requires the current code — a session alone must not rotate it", () => {
     expect(
-      changeManagerCodeSchema.safeParse({ currentCode: "", code, confirmCode: code }).success
+      changeApprovalCodeSchema(true).safeParse({ currentCode: "", code, confirmCode: code }).success
     ).toBe(false);
   });
 
   it("rejects codes that do not match, on the confirm field", () => {
-    const parsed = changeManagerCodeSchema.safeParse({
+    const parsed = changeApprovalCodeSchema(true).safeParse({
       currentCode: "actual",
       code,
       confirmCode: `${code}x`,
@@ -114,11 +117,85 @@ describe("changeManagerCodeSchema", () => {
   });
 
   it("rejects a code shorter than the minimum", () => {
-    const short = "a".repeat(MIN_MANAGER_CODE_LENGTH - 1);
+    const short = "a".repeat(MIN_APPROVAL_CODE_LENGTH - 1);
     expect(
-      changeManagerCodeSchema.safeParse({ currentCode: "actual", code: short, confirmCode: short })
+      changeApprovalCodeSchema(true).safeParse({ currentCode: "actual", code: short, confirmCode: short })
         .success
     ).toBe(false);
+  });
+});
+
+describe("changeApprovalCodeSchema (first-time set)", () => {
+  const code = "codigo-nuevo";
+
+  it("does not ask for a current code when the user has none yet", () => {
+    expect(changeApprovalCodeSchema(false).safeParse({ code, confirmCode: code }).success).toBe(
+      true
+    );
+  });
+
+  it("still enforces the minimum length and the confirmation", () => {
+    const short = "a".repeat(MIN_APPROVAL_CODE_LENGTH - 1);
+    expect(
+      changeApprovalCodeSchema(false).safeParse({ code: short, confirmCode: short }).success
+    ).toBe(false);
+    expect(
+      changeApprovalCodeSchema(false).safeParse({ code, confirmCode: `${code}x` }).success
+    ).toBe(false);
+  });
+});
+
+describe("approvalCodeTokenSchema", () => {
+  it("accepts a token with matching codes", () => {
+    expect(
+      approvalCodeTokenSchema.safeParse({ token: "abc", code: "codigo1", confirmCode: "codigo1" })
+        .success
+    ).toBe(true);
+  });
+
+  it("requires a token", () => {
+    expect(
+      approvalCodeTokenSchema.safeParse({ token: "", code: "codigo1", confirmCode: "codigo1" })
+        .success
+    ).toBe(false);
+  });
+});
+
+describe("approvalInputSchema", () => {
+  it("accepts an approver plus a code", () => {
+    expect(approvalInputSchema.safeParse({ approverId: "u1", code: "x" }).success).toBe(true);
+  });
+
+  it("requires who authorizes", () => {
+    const parsed = approvalInputSchema.safeParse({ approverId: "", code: "x" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(parsed.error.issues[0].path).toEqual(["approverId"]);
+  });
+
+  it("requires the code and caps its length", () => {
+    expect(approvalInputSchema.safeParse({ approverId: "u1", code: "" }).success).toBe(false);
+    expect(
+      approvalInputSchema.safeParse({
+        approverId: "u1",
+        code: "a".repeat(MAX_APPROVAL_CODE_LENGTH + 1),
+      }).success
+    ).toBe(false);
+  });
+});
+
+describe("approvalContextSchema", () => {
+  it("accepts an event context", () => {
+    expect(approvalContextSchema.safeParse({ eventId: "e1" }).success).toBe(true);
+  });
+
+  it("accepts a reversal context", () => {
+    expect(
+      approvalContextSchema.safeParse({ reversal: { kind: "staff", id: "s1" } }).success
+    ).toBe(true);
+  });
+
+  it("rejects an empty context", () => {
+    expect(approvalContextSchema.safeParse({}).success).toBe(false);
   });
 });
 
@@ -153,17 +230,17 @@ describe("length caps", () => {
     if (!parsed.success) expect(parsed.error.issues[0].message).toMatch(/no puede superar/i);
   });
 
-  it("accepts a manager code exactly at the cap", () => {
-    const at = "a".repeat(MAX_MANAGER_CODE_LENGTH);
+  it("accepts an approval code exactly at the cap", () => {
+    const at = "a".repeat(MAX_APPROVAL_CODE_LENGTH);
     expect(
-      changeManagerCodeSchema.safeParse({ currentCode: "actual", code: at, confirmCode: at }).success
+      changeApprovalCodeSchema(true).safeParse({ currentCode: "actual", code: at, confirmCode: at }).success
     ).toBe(true);
   });
 
-  it("rejects a manager code one character over the cap", () => {
-    const over = "a".repeat(MAX_MANAGER_CODE_LENGTH + 1);
+  it("rejects an approval code one character over the cap", () => {
+    const over = "a".repeat(MAX_APPROVAL_CODE_LENGTH + 1);
     expect(
-      changeManagerCodeSchema.safeParse({ currentCode: "actual", code: over, confirmCode: over })
+      changeApprovalCodeSchema(true).safeParse({ currentCode: "actual", code: over, confirmCode: over })
         .success
     ).toBe(false);
   });

@@ -3,20 +3,20 @@ import { Routes } from "../../enums/app/routes";
 import { Messages } from "../../enums/app/messages";
 
 // Password recovery screen (/recuperar): two routes behind a tab switch —
-// manager approval code, and an emailed single-use link.
+// the user's own approval code (ADMIN/SUPERVISOR), and an emailed single-use link.
 export class RecuperarPage {
   constructor(private readonly page: Page) {}
 
   get codigoTab(): Locator {
-    return this.page.getByRole("tab", { name: "Código de encargado" });
+    return this.page.getByRole("tab", { name: Messages.APPROVAL_CODE_TAB });
   }
 
   get emailTab(): Locator {
     return this.page.getByRole("tab", { name: "Enlace por email" });
   }
 
-  get managerCodeInput(): Locator {
-    return this.page.getByLabel("Código de encargado", { exact: true });
+  get approvalCodeInput(): Locator {
+    return this.page.getByLabel(Messages.APPROVAL_CODE_TAB, { exact: true });
   }
 
   get passwordInput(): Locator {
@@ -49,16 +49,16 @@ export class RecuperarPage {
   }
 
   /**
-   * Fill and submit the manager-code reset form.
+   * Fill and submit the approval-code reset form.
    * @param {string} email - Account whose password is being reset.
-   * @param {string} code - Manager approval code.
+   * @param {string} code - That account's own approval code.
    * @param {string} newPassword - Password to set (also used as confirmation).
    * @returns {Promise<void>}
    */
-  async resetWithManagerCode(email: string, code: string, newPassword: string): Promise<void> {
+  async resetWithApprovalCode(email: string, code: string, newPassword: string): Promise<void> {
     await this.codigoTab.click();
     await this.emailInput.fill(email);
-    await this.managerCodeInput.fill(code);
+    await this.approvalCodeInput.fill(code);
     await this.passwordInput.fill(newPassword);
     await this.confirmPasswordInput.fill(newPassword);
     await this.submitButton.click();

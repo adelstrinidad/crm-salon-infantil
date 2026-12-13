@@ -28,7 +28,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 | `AUTH_SECRET` | yes | Signing key for session JWTs |
 | `ADMIN_EMAIL` | bootstrap | Email of the admin account, used only to create the first `User` row |
 | `ADMIN_PASSWORD_HASH` | bootstrap | scrypt hash (`salt:hash`) for that first row — generate with `npm run hash-password -- 'clave'` |
-| `MANAGER_CODE_HASH` | bootstrap | scrypt hash of the manager approval code (voids, payment reversals, password recovery); after the first run it lives in the DB and is rotated at /cuenta |
+| `MANAGER_CODE_HASH` | bootstrap | scrypt hash adopted as the oldest admin's **approval code** while no user has one yet; ignored afterwards |
 | `RESEND_API_KEY` | no | Resend API key for outgoing mail. Unset → reset links are printed to the server console instead of emailed |
 | `MAIL_FROM` | with Resend | Sender, e.g. `Salón Infantil <no-reply@tu-dominio.com>` (domain verified in Resend) |
 | `APP_URL` | in production | Public origin used to build links inside emails; falls back to the request host |
@@ -37,7 +37,7 @@ After the first run the login credential lives in the database, not in `.env`: c
 
 ## Recovering a lost password
 
-1. **Manager code** — `/recuperar`, tab "Código de encargado": enter the manager code and pick a new password. No email needed.
+1. **Approval code** — `/recuperar`, tab "Código de aprobación": an ADMIN or SUPERVISOR enters their email and **their own** approval code and picks a new password. No email needed. PERSONAL users have no code: an admin sets their password in `/usuarios`.
 2. **Emailed link** — `/recuperar`, tab "Enlace por email": a single-use link valid for 1 hour. Without `RESEND_API_KEY`/`MAIL_FROM` the link is written to the server log instead of sent.
 3. **Last resort** — with shell access to the server:
 
@@ -49,19 +49,17 @@ After the first run the login credential lives in the database, not in `.env`: c
 
 There is deliberately no "change password" form behind the login: a new password is always chosen through `/recuperar`, so there is one way in and one way to set it.
 
-### Changing the manager code
+### Approval codes
 
-The manager code gates voids, payment reversals, and the manager-code password reset. Like the password, its hash lives in the database (`AppSetting`, key `managerCodeHash`); `MANAGER_CODE_HASH` in `.env` is only the bootstrap value, copied in on first use.
+Each ADMIN and SUPERVISOR has their **own** approval code (`User.approvalCodeHash`). It authorizes voiding a consumo line and reversing a payment: the dialog asks for **Supervisor + Código**, prefilled with the event's supervisor (whoever started it), and any other active approver can pick themselves and type their code. Wrong attempts are rate-limited per approver.
 
-Rotate it at **/cuenta → Código de encargado**. It asks for the **current** code: a logged-in session alone must not be able to replace the gate that authorizes voids and reversals, or it would stop being a factor independent of the login.
+Set or rotate your own code at **/cuenta → Código de aprobación** (rotation asks for the current one). "¿Olvidaste el código?" emails a single-use link that resets only your own code.
 
-If the code itself is lost, the escape hatch needs shell access to the server:
+`MANAGER_CODE_HASH` in `.env` is a bootstrap: while no user has a code, the oldest active ADMIN adopts it. Escape hatch with shell access:
 
 ```bash
-npm run set-manager-code -- 'nuevo-codigo'
+npm run set-manager-code -- 'nuevo-codigo' [email]   # no email → oldest ADMIN
 ```
-
-Editing `MANAGER_CODE_HASH` in `.env` has no effect once the value has been bootstrapped into the database.
 
 ### Changing the account's email
 

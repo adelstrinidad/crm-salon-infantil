@@ -23,8 +23,11 @@ export class EventoConsumosPage {
   get agregarButton(): Locator {
     return this.page.getByRole("button", { name: "Agregar" });
   }
-  get managerCodeInput(): Locator {
-    return this.page.getByLabel("Código del encargado *");
+  get approverSelect(): Locator {
+    return this.page.getByLabel("Supervisor", { exact: true });
+  }
+  get approvalCodeInput(): Locator {
+    return this.page.getByLabel("Código de aprobación *");
   }
   get anularConfirmButton(): Locator {
     return this.page.getByRole("button", { name: "Anular", exact: true });
@@ -83,19 +86,31 @@ export class EventoConsumosPage {
   }
 
   /**
-   * Void a captured line through the manager-approved modal.
+   * Void a captured line through the approval modal. "Supervisor" comes
+   * preselected with the event's supervisor; pass `approverName` to authorize
+   * as someone else (with THEIR code).
    * @param {string} insumoName - Insumo name used in the row's Anular button.
-   * @param {string} managerCode - Manager approval code.
+   * @param {string} code - The approver's approval code.
    * @param {string} [reasonLabel] - Visible reason option (defaults to the preselected one).
+   * @param {string} [approverName] - Approver to pick in "Supervisor".
    * @returns {Promise<void>}
    */
-  async voidLine(insumoName: string, managerCode: string, reasonLabel?: string): Promise<void> {
+  async voidLine(
+    insumoName: string,
+    code: string,
+    reasonLabel?: string,
+    approverName?: string,
+  ): Promise<void> {
     await this.page.getByRole("button", { name: `Anular ${insumoName}` }).click();
     if (reasonLabel) {
       await this.page.getByLabel("Motivo").click();
       await this.page.getByRole("option", { name: reasonLabel }).click();
     }
-    await this.managerCodeInput.fill(managerCode);
+    if (approverName) {
+      await this.approverSelect.click();
+      await this.page.getByRole("option", { name: approverName }).click();
+    }
+    await this.approvalCodeInput.fill(code);
     await this.anularConfirmButton.click();
   }
 

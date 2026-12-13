@@ -9,6 +9,14 @@ import type { UsuarioFormData } from "../../../pages/usuarios/usuario-form.page"
  * @param {Partial<UsuarioFormData>} [overrides] - Field overrides.
  * @returns {UsuarioFormData}
  */
+/**
+ * Dynamic personal approval code (ADMIN/SUPERVISOR), within the 6–64 rule.
+ * @returns {string}
+ */
+export function generateApprovalCode(): string {
+  return faker.string.alphanumeric({ length: 12 });
+}
+
 export function generateUsuario(overrides?: Partial<UsuarioFormData>): UsuarioFormData {
   const token = `${Date.now()}${faker.number.int({ min: 100, max: 999 })}`;
   return {

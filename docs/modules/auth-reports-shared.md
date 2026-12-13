@@ -97,11 +97,11 @@ Three routes, all landing on `setUserPassword()` (which also deletes the user's 
 
 | Route | Screen | Requires | For |
 |-------|--------|----------|-----|
-| Manager code | `/recuperar` → tab "Código de encargado" | the manager code | Locked out, but present at the venue. No email needed. |
+| Approval code | `/recuperar` → tab "Código de aprobación" | email + the account's own approval code (ADMIN/SUPERVISOR) | Locked out, but present at the venue. No email needed. |
 | Emailed link | `/recuperar` → tab "Enlace por email", then `/recuperar/<token>` | mail configured | Locked out and away from the venue. |
-| CLI | `npm run reset-password -- 'nueva' [email]` | shell access to the server | Last resort: password *and* manager code lost, no email. Creates the account when the DB has none. |
+| CLI | `npm run reset-password -- 'nueva' [email]` | shell access to the server | Last resort: password *and* approval code lost, no email. Creates the account when the DB has none. |
 
-The **manager code** follows the same storage pattern: its hash lives in `AppSetting` (key `managerCodeHash`), bootstrapped once from `MANAGER_CODE_HASH`. `changeManagerCodeAction` rotates it and requires the current code — a session alone must not replace the second factor that authorizes voids and reversals. `npm run set-manager-code` is the escape hatch. `verifyManagerCode()` loads the hash and delegates to the pure `checkManagerCode(code, stored)`, which is what the unit tests exercise.
+**Approval codes** are per user (`User.approvalCodeHash`, ADMIN/SUPERVISOR only; see `lib/auth/approval.ts`). `verifyApprovalCode(userId, code)` checks an active approver, rate-limits per approver, and returns who approved (for the audit phase). Consumo voids and payment reversals take `{approverId, code}`; the dialog (`components/auth/ApprovalFields.tsx`) prefills the event's `supervisorId`, stamped once by `startConsumosAction`. `MANAGER_CODE_HASH` is adopted by the oldest active ADMIN while nobody has a code. `npm run set-manager-code -- 'code' [email]` is the escape hatch.
 
 The account's email is changed with `npm run set-admin-email -- 'nuevo@dominio.com'` (`setUserEmail()`), which also drops reset links issued for the old address. Both scripts are thin wrappers over `lib/auth/userService.ts` (`resetAdminPassword()`, `setUserEmail()`), so the CLI and the UI share one implementation.
 
@@ -113,7 +113,7 @@ The account's email is changed with `npm run set-admin-email -- 'nuevo@dominio.c
 
 **No account enumeration**: the emailed-link form answers identically for a known and an unknown address, and whether or not mail is configured.
 
-**Rate limits** (`lib/auth/rateLimit.ts`, 5 per 15 min): login per IP, link requests per IP, manager code globally.
+**Rate limits** (`lib/auth/rateLimit.ts`, 5 per 15 min): login per IP, link requests per IP, approval code per approver, password reset by code per IP.
 
 **Mail** (`lib/mail/send.ts`): Resend's HTTP API via `fetch` — no SDK dependency. Needs `RESEND_API_KEY` + `MAIL_FROM`; unconfigured, the message (including the reset link) is logged to the server console instead, so local development works with no account. `APP_URL` sets the origin used in the link (falls back to the request host).
 
