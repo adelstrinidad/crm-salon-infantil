@@ -1,0 +1,143 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { prisma, resetDb, makeEvent, makeInsumo, makeProvider } from "./setup/db";
+import { hashPassword } from "@/lib/auth/password";
+import { signToken, freshAbsoluteDeadline } from "@/lib/auth/jwt";
+import type { UserRole } from "@/lib/auth/roles";
+import { startConsumos } from "@/lib/consumos/consumoService";
+import type { EventFormInput } from "@/lib/events/schema";
+
+// Real Server Actions called as each role: the permission guard reads the
+// session cookie (next/headers, replaced below) and the user's role from the
+// test DB. revalidatePath needs a Next request, so it is a no-op here.
+let cookieToken: string | undefined;
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: () => (cookieToken ? { value: cookieToken } : undefined),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const { createEventAction } = await import("@/app/(dashboard)/eventos/actions");
+const { setProviderCostAction } = await import("@/app/(dashboard)/eventos/[id]/providers-actions");
+const {
+  startConsumosAction,
+  addConsumoAction,
+  closeConsumosAction,
+  cobrarConsumosInvitadoAction,
+} = await import("@/app/(dashboard)/eventos/[id]/consumos-actions");
+
+async function logInAs(role: UserRole) {
+  const user = await prisma.user.create({
+    data: {
+      email: `${role.toLowerCase()}-${Date.now()}-${Math.random()}@salon.local`,
+      name: `Usuario ${role}`,
+      role,
+      passwordHash: await hashPassword("claveSegura1"),
+    },
+  });
+  cookieToken = await signToken({ sub: user.id, role }, freshAbsoluteDeadline());
+}
+
+// Resolves to the notFound() digest when the guard rejects, or "allowed" when
+// the action ran past it (whatever business result it returned).
+async function outcome(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+    return "allowed";
+  } catch (error) {
+    const digest = (error as { digest?: string }).digest;
+    if (digest) return digest;
+    throw error;
+  }
+}
+
+async function runningEvent() {
+  const event = await makeEvent({ state: "RESERVADO" });
+  await startConsumos(event.id);
+  return event;
+}
+
+beforeEach(async () => {
+  await resetDb();
+  cookieToken = undefined;
+});
+
+describe("PERSONAL (floor staff)", () => {
+  beforeEach(() => logInAs("PERSONAL"));
+
+  it("can capture a consumo on a running event", async () => {
+    const event = await runningEvent();
+    const insumo = await makeInsumo({ stockQty: 5, eventPrice: 100_00 });
+
+    const result = await addConsumoAction(event.id, {
+      insumoId: insumo.id,
+      tableNumber: 1,
+      qty: 1,
+      payerType: "CLIENTE",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await prisma.eventConsumo.count({ where: { eventId: event.id } })).toBe(1);
+  });
+
+  it("can reach the guest charge (the business rules then decide)", async () => {
+    const event = await runningEvent();
+    const pago = { accountId: "", description: "", date: "2026-06-01T12:00:00" };
+
+    expect(await outcome(cobrarConsumosInvitadoAction(event.id, "Tía Ana", pago))).toBe("allowed");
+  });
+
+  it("gets a 404 when creating an event", async () => {
+    expect(await outcome(createEventAction({} as EventFormInput))).toMatch(/404/);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it("gets a 404 when starting or closing consumos, and the event is untouched", async () => {
+    const reserved = await makeEvent({ state: "RESERVADO" });
+    expect(await outcome(startConsumosAction(reserved.id))).toMatch(/404/);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: reserved.id } })).state).toBe(
+      "RESERVADO"
+    );
+
+    const running = await runningEvent();
+    expect(await outcome(closeConsumosAction(running.id))).toMatch(/404/);
+    const after = await prisma.event.findUniqueOrThrow({ where: { id: running.id } });
+    expect(after.consumosClosedAt).toBeNull();
+  });
+});
+
+describe("SUPERVISOR", () => {
+  beforeEach(() => logInAs("SUPERVISOR"));
+
+  it("can start consumos", async () => {
+    const event = await makeEvent({ state: "RESERVADO" });
+    expect(await startConsumosAction(event.id)).toEqual({ ok: true });
+  });
+
+  it("gets a 404 when overriding a provider's per-event cost", async () => {
+    const event = await makeEvent();
+    const provider = await makeProvider();
+    expect(await outcome(setProviderCostAction(event.id, provider.id, 500_00))).toMatch(/404/);
+  });
+});
+
+describe("ADMIN", () => {
+  beforeEach(() => logInAs("ADMIN"));
+
+  it("can override a provider's per-event cost", async () => {
+    const event = await makeEvent();
+    const provider = await makeProvider();
+    await prisma.eventProvider.create({
+      data: { eventId: event.id, providerId: provider.id, cost: 0 },
+    });
+
+    expect(await setProviderCostAction(event.id, provider.id, 500_00)).toEqual({ ok: true });
+  });
+});
+
+describe("no session", () => {
+  it("redirects to /login before checking any permission", async () => {
+    const event = await makeEvent({ state: "RESERVADO" });
+    expect(await outcome(startConsumosAction(event.id))).toMatch(/^NEXT_REDIRECT;.*\/login/);
+  });
+});

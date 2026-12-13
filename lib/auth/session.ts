@@ -10,6 +10,7 @@ import {
   type SessionIdentity,
 } from "./jwt";
 import type { UserRole } from "./roles";
+import { canRole, type PermissionKey } from "./permissions";
 
 function cookieOptions(maxAge: number) {
   return {
@@ -83,5 +84,16 @@ export async function requireSession(): Promise<CurrentUser> {
 export async function requireRole(...roles: UserRole[]): Promise<CurrentUser> {
   const user = await requireSession();
   if (!roles.includes(user.role)) notFound();
+  return user;
+}
+
+// The guard every Server Action uses: the user's CURRENT role (from the DB)
+// must be allowed `key` in PERMISSIONS. Anyone else gets a 404, like
+// requireRole — the UI never offers a forbidden action, so reaching here means
+// a hand-crafted request. Approval codes (`approval: true`) are not checked
+// here; the action verifies the code itself.
+export async function requirePermission(key: PermissionKey): Promise<CurrentUser> {
+  const user = await requireSession();
+  if (!canRole(user.role, key)) notFound();
   return user;
 }

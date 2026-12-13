@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { addBonificadoToEvent, removeBonificadoFromEvent } from "@/lib/events/eventBonificadoLines";
 import { recomputeEventTotalPrice } from "@/lib/events/eventService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 export async function addBonificadoAction(eventId: string, serviceId: string, qty: number) {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await addBonificadoToEvent(eventId, serviceId, qty);
   await recomputeEventTotalPrice(eventId);
   revalidatePath(`/eventos/${eventId}/editar`);
@@ -14,7 +14,7 @@ export async function addBonificadoAction(eventId: string, serviceId: string, qt
 }
 
 export async function removeBonificadoAction(eventId: string, serviceId: string) {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await removeBonificadoFromEvent(eventId, serviceId);
   await recomputeEventTotalPrice(eventId);
   revalidatePath(`/eventos/${eventId}/editar`);
