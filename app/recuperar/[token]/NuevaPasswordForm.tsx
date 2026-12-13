@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { tokenResetSchema, type TokenResetInput } from "@/lib/auth/schema";
 import { resetWithTokenAction } from "@/lib/auth/actions";
-import { PasswordFields } from "../PasswordFields";
+import { PasswordFields } from "@/components/auth/PasswordFields";
 
 // The link is single use, so the password is validated on the client first: a
 // typo or a mismatch must never reach the Server Action, which would otherwise

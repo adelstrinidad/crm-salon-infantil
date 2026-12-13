@@ -227,7 +227,9 @@ async function main() {
   if (adminEmail && adminHash) {
     const existing = await prisma.user.findFirst();
     if (!existing) {
-      await prisma.user.create({ data: { email: adminEmail, passwordHash: adminHash } });
+      await prisma.user.create({
+        data: { email: adminEmail, passwordHash: adminHash, name: "Administrador", role: "ADMIN" },
+      });
       console.log(`Admin user created: ${adminEmail}`);
     }
   } else {
