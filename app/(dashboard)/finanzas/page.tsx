@@ -11,8 +11,12 @@ import { cn } from "@/lib/utils";
 import { DeleteMovementButton } from "./DeleteMovementButton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Wallet, ArrowLeftRight } from "lucide-react";
+import { requireRouteAccess } from "@/lib/auth/session";
 
 export default async function FinanzasPage() {
+  // Guarded here, not in a finanzas/layout.tsx: a layout would also wrap
+  // /finanzas/movimientos, which SUPERVISOR may open.
+  await requireRouteAccess("/finanzas");
   const [accounts, movements] = await Promise.all([
     getAccountsWithBalance(),
     listMovements(30),

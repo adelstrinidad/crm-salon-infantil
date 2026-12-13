@@ -71,6 +71,8 @@ export enum NavLabel {
   PRESTADORES = "Prestadores",
   PERSONAL = "Personal",
   PROVEEDORES = "Proveedores",
+  INSUMOS = "Insumos",
+  COMPRAS = "Compras",
   CUENTAS = "Cuentas",
   MOVIMIENTOS = "Movimientos",
   PAGO_PRESTADORES = "Pago prestadores",

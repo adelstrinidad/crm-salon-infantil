@@ -11,6 +11,7 @@ import {
 } from "./jwt";
 import type { UserRole } from "./roles";
 import { canRole, type PermissionKey } from "./permissions";
+import { canAccessRoute } from "./routeAccess";
 
 function cookieOptions(maxAge: number) {
   return {
@@ -95,5 +96,16 @@ export async function requireRole(...roles: UserRole[]): Promise<CurrentUser> {
 export async function requirePermission(key: PermissionKey): Promise<CurrentUser> {
   const user = await requireSession();
   if (!canRole(user.role, key)) notFound();
+  return user;
+}
+
+// Server-side half of the route gate. The proxy already routes by the JWT
+// role, but that is a login-time snapshot (valid up to 12h); this re-checks
+// the screen against the DB role so a demoted user loses it on the next
+// request. `route` is the guarded segment's own pattern (e.g.
+// "/eventos/[id]/editar"), checked against the same map as the proxy.
+export async function requireRouteAccess(route: string): Promise<CurrentUser> {
+  const user = await requireSession();
+  if (!canAccessRoute(route, user.role)) notFound();
   return user;
 }
