@@ -7,36 +7,38 @@ export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 export const MAX_EMAIL_LENGTH = 254; // RFC 5321 maximum
 
-const password = z
+export const passwordField = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`)
   .max(MAX_PASSWORD_LENGTH, `La contraseña no puede superar los ${MAX_PASSWORD_LENGTH} caracteres`);
 
-const passwordsMatch = {
+export const passwordsMatch = {
   message: "Las contraseñas no coinciden",
   path: ["confirmPassword"],
 };
-const match = (v: { password: string; confirmPassword: string }) =>
+export const passwordsMatchCheck = (v: { password: string; confirmPassword: string }) =>
   v.password === v.confirmPassword;
 
 // Reset with the manager approval code — the self-service route for someone
-// locked out of the account but present at the venue.
+// locked out of the account but present at the venue. With several users the
+// email says WHICH account the code is unlocking.
 export const managerCodeResetSchema = z
   .object({
+    email: z.string().email("Email inválido").max(MAX_EMAIL_LENGTH, "Email inválido"),
     managerCode: z.string().min(1, "El código de encargado es requerido"),
-    password,
+    password: passwordField,
     confirmPassword: z.string(),
   })
-  .refine(match, passwordsMatch);
+  .refine(passwordsMatchCheck, passwordsMatch);
 
 // Reset through an emailed single-use link.
 export const tokenResetSchema = z
   .object({
     token: z.string().min(1, "Enlace inválido"),
-    password,
+    password: passwordField,
     confirmPassword: z.string(),
   })
-  .refine(match, passwordsMatch);
+  .refine(passwordsMatchCheck, passwordsMatch);
 
 // Rotating the manager code requires the CURRENT one: it is the second factor
 // that authorizes voids and payment reversals, so a logged-in session alone must

@@ -4,8 +4,9 @@
 // new page objects in page-object-fixture.ts, not here).
 import { mergeTests } from "@playwright/test";
 import { test as pageObjectFixture } from "./page-object-fixture";
+import { test as guestSessionFixture } from "../session/guest-session-fixture";
 
-const test = mergeTests(pageObjectFixture);
+const test = mergeTests(pageObjectFixture, guestSessionFixture);
 const expect = test.expect;
 
 export { test, expect };

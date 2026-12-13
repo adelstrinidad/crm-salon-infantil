@@ -1,0 +1,243 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { prisma, resetDb } from "./setup/db";
+import { hashPassword } from "@/lib/auth/password";
+import {
+  ensureAdminUser,
+  getPrimaryAdmin,
+  verifyCredentials,
+  resetAdminPassword,
+  EmailTakenError,
+  BOOTSTRAP_ADMIN_NAME,
+} from "@/lib/auth/userService";
+import { resetWithManagerCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
+import { createResetToken, checkResetToken } from "@/lib/auth/resetTokens";
+import { __resetAll } from "@/lib/auth/rateLimit";
+import {
+  listUsers,
+  getUser,
+  createUser,
+  updateUser,
+  adminSetUserPassword,
+  UserChangeRefusedError,
+} from "@/lib/users/usersService";
+import { SELF_LOCKOUT_ERROR, LAST_ADMIN_ERROR } from "@/lib/users/guards";
+
+// requestPasswordResetAction reads the client IP from the request headers.
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "10.0.0.1" }),
+}));
+vi.mock("@/lib/mail/passwordReset", () => ({
+  sendPasswordResetEmail: vi.fn(async () => undefined),
+  sendManagerCodeResetEmail: vi.fn(async () => undefined),
+}));
+const { sendPasswordResetEmail } = await import("@/lib/mail/passwordReset");
+
+const PASSWORD = "claveSegura1";
+const CODE = "codigo-encargado";
+
+function newUser(overrides: Partial<Parameters<typeof createUser>[0]> = {}) {
+  return createUser({
+    name: "Ana Torres",
+    email: `ana-${Date.now()}-${Math.random()}@salon.local`,
+    role: "PERSONAL",
+    password: PASSWORD,
+    confirmPassword: PASSWORD,
+    ...overrides,
+  });
+}
+
+beforeEach(async () => {
+  await resetDb();
+  __resetAll();
+  vi.mocked(sendPasswordResetEmail).mockClear();
+  vi.stubEnv("ADMIN_EMAIL", "dueno@salon.local");
+  vi.stubEnv("ADMIN_PASSWORD_HASH", await hashPassword(PASSWORD));
+  vi.stubEnv("MANAGER_CODE_HASH", await hashPassword(CODE));
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("bootstrap admin", () => {
+  it("creates the first account from .env as ADMIN with a display name", async () => {
+    const user = await ensureAdminUser();
+    expect(user).toMatchObject({ role: "ADMIN", active: true, name: BOOTSTRAP_ADMIN_NAME });
+  });
+});
+
+describe("createUser", () => {
+  it("creates a user who can log in with the chosen password", async () => {
+    const user = await newUser({ role: "SUPERVISOR" });
+
+    expect(user).toMatchObject({ role: "SUPERVISOR", active: true });
+    expect(user).not.toHaveProperty("passwordHash");
+    expect(await verifyCredentials(user.email, PASSWORD)).not.toBeNull();
+  });
+
+  it("refuses an email already in use", async () => {
+    const first = await newUser();
+    await expect(newUser({ email: first.email })).rejects.toBeInstanceOf(EmailTakenError);
+  });
+});
+
+describe("listUsers", () => {
+  it("lists active users first, then by name, without hashes", async () => {
+    await newUser({ name: "Zoe" });
+    const inactive = await newUser({ name: "Ana" });
+    await prisma.user.update({ where: { id: inactive.id }, data: { active: false } });
+    await newUser({ name: "Bruno" });
+
+    const users = await listUsers();
+
+    expect(users.map((u) => u.name)).toEqual(["Bruno", "Zoe", "Ana"]);
+    expect(users[0]).not.toHaveProperty("passwordHash");
+  });
+});
+
+describe("updateUser", () => {
+  it("changes name, email, role and active", async () => {
+    const admin = await ensureAdminUser();
+    const user = await newUser();
+
+    await updateUser(admin!.id, user.id, {
+      name: "Ana T.",
+      email: "ana.nueva@salon.local",
+      role: "SUPERVISOR",
+      active: false,
+    });
+
+    expect(await getUser(user.id)).toMatchObject({
+      name: "Ana T.",
+      email: "ana.nueva@salon.local",
+      role: "SUPERVISOR",
+      active: false,
+    });
+  });
+
+  it("locks a deactivated user out of login", async () => {
+    const admin = await ensureAdminUser();
+    const user = await newUser();
+    await updateUser(admin!.id, user.id, { name: user.name, email: user.email, role: "PERSONAL", active: false });
+
+    expect(await verifyCredentials(user.email, PASSWORD)).toBeNull();
+  });
+
+  it("drops reset links when the email changes", async () => {
+    const admin = await ensureAdminUser();
+    const user = await newUser();
+    const { token } = await createResetToken(user.id);
+
+    await updateUser(admin!.id, user.id, { name: user.name, email: "otra@salon.local", role: "PERSONAL", active: true });
+
+    expect(await checkResetToken(token)).toMatchObject({ ok: false });
+  });
+
+  it("refuses an email another account uses", async () => {
+    const admin = await ensureAdminUser();
+    const user = await newUser();
+    await expect(
+      updateUser(admin!.id, user.id, { name: user.name, email: admin!.email, role: "PERSONAL", active: true })
+    ).rejects.toBeInstanceOf(EmailTakenError);
+  });
+
+  it("refuses an admin demoting themselves", async () => {
+    const admin = await ensureAdminUser();
+    await newUser({ role: "ADMIN" }); // a second admin exists, still refused
+
+    await expect(
+      updateUser(admin!.id, admin!.id, { name: admin!.name, email: admin!.email, role: "SUPERVISOR", active: true })
+    ).rejects.toThrow(SELF_LOCKOUT_ERROR);
+    expect((await getUser(admin!.id))?.role).toBe("ADMIN");
+  });
+
+  it("refuses removing the last active admin", async () => {
+    const admin = await ensureAdminUser();
+    const other = await newUser({ role: "ADMIN" });
+    // `other` demotes the bootstrap admin — fine, `other` remains…
+    await updateUser(other.id, admin!.id, { name: admin!.name, email: admin!.email, role: "PERSONAL", active: true });
+    // …but nobody can then remove `other`, the last one (here a stale actor id).
+    await expect(
+      updateUser(admin!.id, other.id, { name: other.name, email: other.email, role: "ADMIN", active: false })
+    ).rejects.toThrow(LAST_ADMIN_ERROR);
+  });
+
+  it("refuses an unknown user", async () => {
+    const admin = await ensureAdminUser();
+    await expect(
+      updateUser(admin!.id, "no-such-id", { name: "X", email: "x@salon.local", role: "PERSONAL", active: true })
+    ).rejects.toBeInstanceOf(UserChangeRefusedError);
+  });
+});
+
+describe("adminSetUserPassword", () => {
+  it("sets a new password and kills pending reset links", async () => {
+    const user = await newUser();
+    const { token } = await createResetToken(user.id);
+
+    await adminSetUserPassword(user.id, "otraClave99");
+
+    expect(await verifyCredentials(user.email, "otraClave99")).not.toBeNull();
+    expect(await verifyCredentials(user.email, PASSWORD)).toBeNull();
+    expect(await checkResetToken(token)).toMatchObject({ ok: false });
+  });
+});
+
+describe("getPrimaryAdmin / resetAdminPassword (shell scripts)", () => {
+  it("targets the oldest ADMIN, not the oldest user", async () => {
+    await prisma.user.create({
+      data: { email: "mozo@salon.local", name: "Mozo", role: "PERSONAL", passwordHash: "x:y" },
+    });
+    const admin = await newUser({ role: "ADMIN" });
+
+    expect((await getPrimaryAdmin())?.id).toBe(admin.id);
+  });
+
+  it("reactivates the owner it resets", async () => {
+    const admin = await ensureAdminUser();
+    await prisma.user.update({ where: { id: admin!.id }, data: { active: false } });
+
+    await resetAdminPassword("claveCli1234");
+
+    expect(await verifyCredentials(admin!.email, "claveCli1234")).not.toBeNull();
+  });
+});
+
+describe("password recovery with several users", () => {
+  it("the manager code resets the account named by the email", async () => {
+    await ensureAdminUser();
+    const user = await newUser();
+
+    const result = await resetWithManagerCodeAction({
+      email: user.email,
+      managerCode: CODE,
+      password: "nuevaClave55",
+      confirmPassword: "nuevaClave55",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await verifyCredentials(user.email, "nuevaClave55")).not.toBeNull();
+    // the owner's password is untouched
+    expect(await verifyCredentials("dueno@salon.local", PASSWORD)).not.toBeNull();
+  });
+
+  it("the manager code refuses an inactive account", async () => {
+    const user = await newUser();
+    await prisma.user.update({ where: { id: user.id }, data: { active: false } });
+
+    const result = await resetWithManagerCodeAction({
+      email: user.email,
+      managerCode: CODE,
+      password: "nuevaClave55",
+      confirmPassword: "nuevaClave55",
+    });
+
+    expect(result).toMatchObject({ ok: false });
+  });
+
+  it("no reset email is sent to an inactive account", async () => {
+    const user = await newUser();
+    await prisma.user.update({ where: { id: user.id }, data: { active: false } });
+
+    expect(await requestPasswordResetAction({ email: user.email })).toEqual({ ok: true });
+    expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+});

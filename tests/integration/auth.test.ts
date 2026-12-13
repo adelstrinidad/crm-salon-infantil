@@ -4,7 +4,7 @@ import { hashPassword } from "@/lib/auth/password";
 import {
   ensureAdminUser,
   findUserByEmail,
-  getSoleUser,
+  getPrimaryAdmin,
   verifyCredentials,
   setUserPassword,
   setUserEmail,
@@ -85,7 +85,7 @@ describe("verifyCredentials", () => {
 
 describe("setUserPassword", () => {
   it("rotates the password so only the new one works", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     await setUserPassword(user!.id, "claveNueva77");
 
     expect(await verifyCredentials(EMAIL, "claveNueva77")).not.toBeNull();
@@ -93,7 +93,7 @@ describe("setUserPassword", () => {
   });
 
   it("stores a hash, never the plaintext", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     await setUserPassword(user!.id, "claveNueva77");
     const stored = await findUserByEmail(EMAIL);
     expect(stored!.passwordHash).not.toContain("claveNueva77");
@@ -101,7 +101,7 @@ describe("setUserPassword", () => {
   });
 
   it("invalidates outstanding reset links", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     await setUserPassword(user!.id, "claveNueva77");
@@ -145,7 +145,7 @@ describe("resetAdminPassword (CLI escape hatch)", () => {
 
 describe("setUserEmail", () => {
   it("moves the login to the new address and keeps the password", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const updated = await setUserEmail(user!.id, "nuevo@salon.local");
 
     expect(updated.email).toBe("nuevo@salon.local");
@@ -154,13 +154,13 @@ describe("setUserEmail", () => {
   });
 
   it("does not create a second account", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     await setUserEmail(user!.id, "nuevo@salon.local");
     expect(await prisma.user.count()).toBe(1);
   });
 
   it("invalidates links issued for the old address", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     await setUserEmail(user!.id, "nuevo@salon.local");
@@ -169,15 +169,15 @@ describe("setUserEmail", () => {
   });
 
   it("accepts setting the same email again (no-op)", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const updated = await setUserEmail(user!.id, EMAIL);
     expect(updated.email).toBe(EMAIL);
   });
 
   it("refuses an address another account already uses", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const other = await prisma.user.create({
-      data: { email: "otro@salon.local", passwordHash: await hashPassword("otraClave1") },
+      data: { email: "otro@salon.local", name: "Otro", passwordHash: await hashPassword("otraClave1") },
     });
 
     await expect(setUserEmail(user!.id, other.email)).rejects.toBeInstanceOf(EmailTakenError);
@@ -189,7 +189,7 @@ describe("resetWithTokenAction — the link survives a bad password", () => {
   // Regression: a rejected password must NOT burn the single-use link. Spending
   // it on a typo would force the user to request a whole new email.
   it("keeps the link usable when the confirmation does not match", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     const result = await resetWithTokenAction({
@@ -204,7 +204,7 @@ describe("resetWithTokenAction — the link survives a bad password", () => {
   });
 
   it("keeps the link usable when the password is too short", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     const result = await resetWithTokenAction({ token, password: "corta", confirmPassword: "corta" });
@@ -214,7 +214,7 @@ describe("resetWithTokenAction — the link survives a bad password", () => {
   });
 
   it("lets the user retry successfully on the same link after a failed attempt", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     await resetWithTokenAction({ token, password: "claveNueva77", confirmPassword: "noCoincide1" });
@@ -229,7 +229,7 @@ describe("resetWithTokenAction — the link survives a bad password", () => {
   });
 
   it("spends the link on success, so a replay is refused", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     await resetWithTokenAction({
@@ -250,7 +250,7 @@ describe("resetWithTokenAction — the link survives a bad password", () => {
 
 describe("password reset tokens", () => {
   it("stores only the token hash, never the token", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     const row = await prisma.passwordResetToken.findFirst();
@@ -259,7 +259,7 @@ describe("password reset tokens", () => {
   });
 
   it("keeps only one live token per user — a new request replaces the old link", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const first = await createResetToken(user!.id);
     const second = await createResetToken(user!.id);
 
@@ -269,7 +269,7 @@ describe("password reset tokens", () => {
   });
 
   it("checkResetToken does not spend the token", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     await checkResetToken(token);
@@ -278,7 +278,7 @@ describe("password reset tokens", () => {
   });
 
   it("consumeResetToken works once — the second attempt is refused", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
 
     expect(await consumeResetToken(token)).toMatchObject({ ok: true });
@@ -287,7 +287,7 @@ describe("password reset tokens", () => {
   });
 
   it("refuses an expired token", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     const { token } = await createResetToken(user!.id);
     await prisma.passwordResetToken.updateMany({
       data: { expiresAt: new Date(Date.now() - 60_000) },
@@ -302,7 +302,7 @@ describe("password reset tokens", () => {
   });
 
   it("is deleted with its user", async () => {
-    const user = await getSoleUser();
+    const user = await getPrimaryAdmin();
     await createResetToken(user!.id);
     await prisma.user.delete({ where: { id: user!.id } });
     expect(await prisma.passwordResetToken.count()).toBe(0);

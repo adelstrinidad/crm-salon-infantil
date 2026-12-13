@@ -16,13 +16,15 @@ import { createResetToken, checkResetToken, RESET_PURPOSE } from "@/lib/auth/res
 import { ensureAdminUser, verifyCredentials } from "@/lib/auth/userService";
 import { __resetAll } from "@/lib/auth/rateLimit";
 
-// changeManagerCodeAction guards with requireSession(), which reads the request
-// cookies — there is no request here. The guard itself is covered by the e2e
-// suite (an unauthenticated visit to /cuenta redirects to /login); these tests
-// exercise what the action does once past it.
+// changeManagerCodeAction guards with requireRole("ADMIN"), which reads the
+// request cookies — there is no request here. The guard itself is covered by
+// tests/integration/session.test.ts and the e2e suite; these tests exercise
+// what the action does once past it.
+const fakeAdmin = { id: "admin", email: "admin@salon.local", name: "Admin", role: "ADMIN" as const };
 vi.mock("@/lib/auth/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/session")>()),
-  requireSession: async () => ({ authenticated: true }),
+  requireSession: async () => fakeAdmin,
+  requireRole: async () => fakeAdmin,
 }));
 
 const CODE = "encargado-inicial";

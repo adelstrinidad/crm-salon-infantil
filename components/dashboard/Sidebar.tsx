@@ -5,10 +5,17 @@ import Link from "next/link";
 import { Menu, X, UserRound } from "lucide-react";
 import { logoutAction } from "@/lib/auth/actions";
 import { SidebarNav } from "@/components/dashboard/SidebarNav";
+import type { UserRole } from "@/lib/auth/roles";
+
+type SidebarProps = { role: UserRole; userName: string };
 
 // Shared inner content: brand, nav, logout. `onNavigate` lets the mobile
 // drawer close itself when a link is tapped.
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  role,
+  userName,
+  onNavigate,
+}: SidebarProps & { onNavigate?: () => void }) {
   return (
     <>
       <div className="px-6 py-5 border-b border-sidebar-border">
@@ -19,7 +26,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       {/* Nav scrolls within the fixed-height sidebar; brand + logout stay pinned. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <SidebarNav onNavigate={onNavigate} />
+        <SidebarNav role={role} onNavigate={onNavigate} />
       </div>
       <div className="p-3 border-t border-sidebar-border space-y-1">
         <Link
@@ -28,7 +35,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           className="flex items-center gap-2 w-full px-3 py-2.5 rounded-md text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
         >
           <UserRound className="h-4 w-4" />
-          Mi cuenta
+          <span className="truncate">Mi cuenta · {userName}</span>
         </Link>
         <form action={logoutAction}>
           <button
@@ -43,14 +50,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ role, userName }: SidebarProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
       {/* Desktop: persistent sidebar */}
       <aside className="hidden lg:flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border">
-        <SidebarContent />
+        <SidebarContent role={role} userName={userName} />
       </aside>
 
       {/* Mobile: top bar with hamburger */}
@@ -90,7 +97,7 @@ export function Sidebar() {
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent onNavigate={() => setOpen(false)} />
+            <SidebarContent role={role} userName={userName} onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}

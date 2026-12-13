@@ -18,11 +18,15 @@ import {
   HandCoins,
   Receipt,
   BarChart3,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import type { UserRole } from "@/lib/auth/roles";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
-type NavGroup = { label: string; items: NavItem[] };
+// `roles` limits a group to those roles; omitted = everyone. Full per-role
+// filtering of the nav is RBAC phase 1 — this only hides user management.
+type NavGroup = { label: string; items: NavItem[]; roles?: UserRole[] };
 
 const groups: NavGroup[] = [
   {
@@ -59,6 +63,11 @@ const groups: NavGroup[] = [
       { href: "/reportes", label: "Reportes", icon: BarChart3 },
     ],
   },
+  {
+    label: "Administración",
+    roles: ["ADMIN"],
+    items: [{ href: "/usuarios", label: "Usuarios", icon: ShieldCheck }],
+  },
 ];
 
 /**
@@ -76,13 +85,20 @@ function isActive(pathname: string, href: string, allHrefs: string[]): boolean {
   return !longer;
 }
 
-export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarNav({
+  role,
+  onNavigate,
+}: {
+  role: UserRole;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const allHrefs = groups.flatMap((g) => g.items.map((i) => i.href));
+  const visibleGroups = groups.filter((g) => !g.roles || g.roles.includes(role));
+  const allHrefs = visibleGroups.flatMap((g) => g.items.map((i) => i.href));
 
   return (
     <nav className="flex flex-col gap-1 p-3 flex-1 overflow-y-auto">
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <div key={group.label} className="mb-4">
           <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/65">
             {group.label}

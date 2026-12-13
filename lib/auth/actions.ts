@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { createSession, deleteSession, requireSession } from "./session";
+import { createSession, deleteSession, requireRole } from "./session";
 import { checkRateLimit, recordFailure, reset } from "./rateLimit";
 import { verifyManagerCode } from "./managerCode";
 import { setManagerCode } from "./managerCodeStore";
@@ -20,7 +20,7 @@ import {
   type ChangeManagerCodeInput,
   type ManagerCodeTokenInput,
 } from "./schema";
-import { verifyCredentials, getSoleUser, setUserPassword, findUserByEmail } from "./userService";
+import { verifyCredentials, setUserPassword, findUserByEmail } from "./userService";
 import { createResetToken, consumeResetToken, RESET_PURPOSE } from "./resetTokens";
 import { sendPasswordResetEmail, sendManagerCodeResetEmail } from "@/lib/mail/passwordReset";
 
@@ -75,7 +75,7 @@ export async function loginAction(formData: FormData): Promise<{ error?: string 
   }
 
   reset(key); // successful login clears the failure counter
-  await createSession();
+  await createSession(user);
   redirect("/eventos");
 }
 
@@ -106,9 +106,11 @@ export async function resetWithManagerCodeAction(
   const code = await verifyManagerCode(parsed.data.managerCode);
   if (!code.ok) return { ok: false, error: code.error };
 
-  const user = await getSoleUser();
-  if (!user) {
-    return { ok: false, error: "No hay una cuenta configurada. Contactá al administrador." };
+  // Only reached with a valid code, so naming a missing account here leaks
+  // nothing to someone who does not already hold the venue's code.
+  const user = await findUserByEmail(parsed.data.email);
+  if (!user?.active) {
+    return { ok: false, error: "No hay una cuenta activa con ese email." };
   }
 
   await setUserPassword(user.id, parsed.data.password);
@@ -127,8 +129,9 @@ export async function requestPasswordResetAction(input: RequestResetInput): Prom
   if (!limit.allowed) return { ok: false, error: tooManyAttempts(limit.retryAfterSeconds) };
   recordFailure(key); // every request counts — this endpoint has no "success"
 
+  // Inactive accounts get no link: they could not log in with it anyway.
   const user = await findUserByEmail(parsed.data.email);
-  if (user) {
+  if (user?.active) {
     const { token } = await createResetToken(user.id);
     const url = `${await appOrigin()}/recuperar/${token}`;
     await sendPasswordResetEmail(user.email, url);
@@ -154,14 +157,14 @@ export async function resetWithTokenAction(input: TokenResetInput): Promise<Rese
 
 // ─── Manager approval code ────────────────────────────────────────────────────
 
-// Rotate the code. Requires the CURRENT code (not just a session), so it stays a
-// factor independent of the login — otherwise anyone with a session could
-// replace the gate that authorizes voids and reversals. verifyManagerCode
-// applies its own rate limit.
+// Rotate the code. ADMIN only, and requires the CURRENT code (not just a
+// session), so it stays a factor independent of the login — otherwise anyone
+// with a session could replace the gate that authorizes voids and reversals.
+// verifyManagerCode applies its own rate limit.
 export async function changeManagerCodeAction(
   input: ChangeManagerCodeInput
 ): Promise<ResetResult> {
-  await requireSession();
+  await requireRole("ADMIN");
 
   const parsed = changeManagerCodeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -173,19 +176,16 @@ export async function changeManagerCodeAction(
   return { ok: true };
 }
 
-// Forgot the code: email a single-use link to the account's address. Anchors
-// recovery in the owner's mailbox — which an employee working the floor does not
-// have, so the code stays a real second factor.
+// Forgot the code: email a single-use link to the requesting ADMIN's address.
+// Anchors recovery in the owner's mailbox — which an employee working the floor
+// does not have, so the code stays a real second factor.
 export async function requestManagerCodeResetAction(): Promise<ResetResult> {
-  await requireSession();
+  const user = await requireRole("ADMIN");
 
   const key = `manager-code-reset:${await clientIp()}`;
   const limit = checkRateLimit(key);
   if (!limit.allowed) return { ok: false, error: tooManyAttempts(limit.retryAfterSeconds) };
   recordFailure(key); // every request counts — this endpoint has no "success"
-
-  const user = await getSoleUser();
-  if (!user) return { ok: false, error: "No hay una cuenta configurada." };
 
   const { token } = await createResetToken(user.id, RESET_PURPOSE.managerCode);
   const url = `${await appOrigin()}/recuperar/codigo/${token}`;

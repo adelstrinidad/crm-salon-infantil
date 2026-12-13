@@ -1,12 +1,15 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import {
   COOKIE_NAME,
   ABSOLUTE_MAX_AGE_SECONDS,
   signToken,
   verifyToken,
   freshAbsoluteDeadline,
+  type SessionIdentity,
 } from "./jwt";
+import type { UserRole } from "./roles";
 
 function cookieOptions(maxAge: number) {
   return {
@@ -18,8 +21,8 @@ function cookieOptions(maxAge: number) {
   };
 }
 
-export async function createSession() {
-  const token = await signToken(freshAbsoluteDeadline());
+export async function createSession(user: { id: string; role: UserRole }) {
+  const token = await signToken({ sub: user.id, role: user.role }, freshAbsoluteDeadline());
   const cookieStore = await cookies();
   // The cookie lives as long as the absolute cap; the JWT `exp` (idle window)
   // is what actually expires the session, so the browser can still send a
@@ -32,21 +35,53 @@ export async function deleteSession() {
   cookieStore.delete(COOKIE_NAME);
 }
 
-export async function getSession(): Promise<{ authenticated: boolean } | null> {
+// The identity carried by the cookie, without touching the DB. Use
+// getCurrentUser() for anything that grants access: the token's role is a
+// login-time snapshot.
+export async function getSession(): Promise<SessionIdentity | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
   const claims = await verifyToken(token);
-  return claims ? { authenticated: true } : null;
+  return claims ? { sub: claims.sub, role: claims.role } : null;
 }
 
-// Guard for Server Actions: the proxy gates page navigation, but a Server
-// Action POST must also verify the session (defense in depth). Redirects to
-// /login when unauthenticated.
-export async function requireSession(): Promise<{ authenticated: boolean }> {
+export type CurrentUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+};
+
+// The logged-in user as the DB sees them NOW. Returns null when there is no
+// valid session, or when the user was deleted or deactivated after logging in
+// — so turning a user off in /usuarios locks them out on their next request
+// instead of when their token happens to expire.
+export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await getSession();
-  if (!session?.authenticated) {
-    redirect("/login");
-  }
-  return session;
+  if (!session) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: session.sub },
+    select: { id: true, email: true, name: true, role: true, active: true },
+  });
+  if (!user || !user.active) return null;
+  return { id: user.id, email: user.email, name: user.name, role: user.role };
+}
+
+// Guard for pages and Server Actions: the proxy gates page navigation, but a
+// Server Action POST must also verify the session (defense in depth).
+// Redirects to /login when there is no active user.
+export async function requireSession(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
+}
+
+// Like requireSession, but the user must hold one of `roles`. Anyone else gets
+// a 404 — a screen you are not allowed to use should not even confirm it
+// exists.
+export async function requireRole(...roles: UserRole[]): Promise<CurrentUser> {
+  const user = await requireSession();
+  if (!roles.includes(user.role)) notFound();
+  return user;
 }

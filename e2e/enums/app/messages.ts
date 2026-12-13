@@ -36,8 +36,24 @@ export enum Messages {
   // (cobros/pagos) and so is not "clean" enough to remove.
   DELETE_BLOCKED_MOVEMENTS = "tiene movimientos financieros",
 
+  // Users (/usuarios)
+  USER_CREATE_SUBMIT = "Crear usuario",
+  USER_PASSWORD_RESET_SUBMIT = "Restablecer contraseña",
+  USER_PASSWORD_UPDATED = "Contraseña actualizada.",
+  USER_SELF_LOCKOUT = "No podés quitarte el rol de administrador",
+  USER_EMAIL_TAKEN = "Ya existe una cuenta con el email",
+  LOGIN_INVALID = "Credenciales incorrectas",
+  NOT_FOUND = "404",
+
   // Generic
   SAVE_GENERIC = "Guardar cambios",
+}
+
+// RBAC role labels as the UI shows them (lib/auth/roles.ts ROLE_LABELS).
+export enum RoleLabel {
+  ADMIN = "Administrador",
+  SUPERVISOR = "Supervisor",
+  PERSONAL = "Personal",
 }
 
 // Nav item labels (SidebarNav). Used by the sidebar component object.
@@ -56,4 +72,5 @@ export enum NavLabel {
   PAGO_PERSONAL = "Pago personal",
   PAGO_PROVEEDORES = "Pago proveedores",
   REPORTES = "Reportes",
+  USUARIOS = "Usuarios",
 }

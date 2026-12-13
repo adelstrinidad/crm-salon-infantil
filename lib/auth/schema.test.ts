@@ -15,8 +15,20 @@ const valid = "unaClaveSegura1";
 const short = "a".repeat(MIN_PASSWORD_LENGTH - 1);
 
 describe("managerCodeResetSchema", () => {
+  it("requires the email of the account to unlock (several users now)", () => {
+    const parsed = managerCodeResetSchema.safeParse({
+      email: "no-es-un-email",
+      managerCode: "codigo-de-prueba",
+      password: valid,
+      confirmPassword: valid,
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(parsed.error.issues[0].path).toEqual(["email"]);
+  });
+
   it("accepts a code with matching passwords", () => {
     const parsed = managerCodeResetSchema.safeParse({
+      email: "dueno@salon.local",
       managerCode: "codigo-de-prueba",
       password: valid,
       confirmPassword: valid,
@@ -26,6 +38,7 @@ describe("managerCodeResetSchema", () => {
 
   it("rejects mismatched passwords on the confirm field", () => {
     const parsed = managerCodeResetSchema.safeParse({
+      email: "dueno@salon.local",
       managerCode: "codigo-de-prueba",
       password: valid,
       confirmPassword: `${valid}x`,
@@ -39,6 +52,7 @@ describe("managerCodeResetSchema", () => {
 
   it("rejects a password shorter than the minimum", () => {
     const parsed = managerCodeResetSchema.safeParse({
+      email: "dueno@salon.local",
       managerCode: "codigo-de-prueba",
       password: short,
       confirmPassword: short,
@@ -51,6 +65,7 @@ describe("managerCodeResetSchema", () => {
 
   it("rejects an empty manager code", () => {
     const parsed = managerCodeResetSchema.safeParse({
+      email: "dueno@salon.local",
       managerCode: "",
       password: valid,
       confirmPassword: valid,

@@ -12,12 +12,35 @@ beforeAll(async () => {
 
 afterEach(() => vi.useRealTimers());
 
+const ADMIN = { sub: "user-admin", role: "ADMIN" as const };
+
+// Sign arbitrary claims with the real secret — to prove verifyToken checks
+// the CONTENT, not just the signature.
+function signRaw(claims: Record<string, unknown>) {
+  return new SignJWT(claims)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(Date.now() / 1000) + 600)
+    .sign(new TextEncoder().encode(process.env.AUTH_SECRET));
+}
+
 describe("verifyToken", () => {
   it("accepts a freshly signed token and exposes the claims", async () => {
-    const token = await jwt.signToken(jwt.freshAbsoluteDeadline());
+    const token = await jwt.signToken(ADMIN, jwt.freshAbsoluteDeadline());
     const claims = await jwt.verifyToken(token);
-    expect(claims?.authenticated).toBe(true);
+    expect(claims?.sub).toBe(ADMIN.sub);
+    expect(claims?.role).toBe("ADMIN");
     expect(typeof claims?.aexp).toBe("number");
+  });
+
+  it("rejects a pre-RBAC token that carries no identity", async () => {
+    const legacy = await signRaw({ authenticated: true, aexp: jwt.freshAbsoluteDeadline() });
+    expect(await jwt.verifyToken(legacy)).toBeNull();
+  });
+
+  it("rejects a token with an unknown role", async () => {
+    const token = await signRaw({ sub: "u1", role: "ROOT", aexp: jwt.freshAbsoluteDeadline() });
+    expect(await jwt.verifyToken(token)).toBeNull();
   });
 
   it("rejects a garbage token", async () => {
@@ -25,7 +48,7 @@ describe("verifyToken", () => {
   });
 
   it("rejects a token signed with a different secret (forgery)", async () => {
-    const forged = await new SignJWT({ authenticated: true, aexp: jwt.freshAbsoluteDeadline() })
+    const forged = await new SignJWT({ ...ADMIN, aexp: jwt.freshAbsoluteDeadline() })
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt()
       .setExpirationTime(Math.floor(Date.now() / 1000) + 600)
@@ -36,13 +59,13 @@ describe("verifyToken", () => {
   it("rejects a token whose absolute deadline has passed", async () => {
     // aexp in the past → session is over even if the idle exp is still valid.
     const past = Math.floor(Date.now() / 1000) - 10;
-    const token = await jwt.signToken(past);
+    const token = await jwt.signToken(ADMIN, past);
     expect(await jwt.verifyToken(token)).toBeNull();
   });
 
   it("rejects once the idle window elapses (no activity)", async () => {
     vi.useFakeTimers();
-    const token = await jwt.signToken(jwt.freshAbsoluteDeadline());
+    const token = await jwt.signToken(ADMIN, jwt.freshAbsoluteDeadline());
     expect(await jwt.verifyToken(token)).not.toBeNull();
     // Advance past the idle window; the JWT `exp` is now in the past.
     vi.advanceTimersByTime((jwt.IDLE_MAX_AGE_SECONDS + 60) * 1000);
@@ -53,11 +76,17 @@ describe("verifyToken", () => {
 describe("refreshToken", () => {
   it("re-mints a valid token preserving the absolute deadline", async () => {
     const aexp = jwt.freshAbsoluteDeadline();
-    const token = await jwt.signToken(aexp);
+    const token = await jwt.signToken(ADMIN, aexp);
     const refreshed = await jwt.refreshToken(token);
     expect(refreshed).toBeTruthy();
     const claims = await jwt.verifyToken(refreshed!);
     expect(claims?.aexp).toBe(aexp); // absolute cap unchanged across refresh
+  });
+
+  it("keeps the identity across refreshes", async () => {
+    const token = await jwt.signToken({ sub: "user-7", role: "PERSONAL" }, jwt.freshAbsoluteDeadline());
+    const claims = await jwt.verifyToken((await jwt.refreshToken(token))!);
+    expect(claims).toMatchObject({ sub: "user-7", role: "PERSONAL" });
   });
 
   it("returns null for an invalid token", async () => {

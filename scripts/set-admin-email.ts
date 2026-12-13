@@ -6,7 +6,7 @@
 //
 // Usage: npm run set-admin-email -- 'nuevo@dominio.com'
 import "dotenv/config";
-import { getSoleUser, setUserEmail } from "@/lib/auth/userService";
+import { getPrimaryAdmin, setUserEmail } from "@/lib/auth/userService";
 import { requestResetSchema } from "@/lib/auth/schema";
 import { prisma } from "@/lib/prisma";
 
@@ -23,7 +23,7 @@ async function main() {
     process.exit(1);
   }
 
-  const user = await getSoleUser();
+  const user = await getPrimaryAdmin();
   if (!user) {
     console.error(
       "No hay ninguna cuenta todavía. Creala con: npm run reset-password -- '<clave>' <email>"

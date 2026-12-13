@@ -1,14 +1,27 @@
-// The admin credential lives in the User table so it can be rotated from the
-// UI (change password, reset by manager code, reset by emailed link).
+// Credentials live in the User table so they can be rotated from the UI
+// (reset by manager code, reset by emailed link, /usuarios).
 //
 // Bootstrap: ADMIN_EMAIL + ADMIN_PASSWORD_HASH stay in .env as the *initial*
 // source only. On a database with no User row, `ensureAdminUser()` materializes
-// the row from them; after that the DB is the single source of truth and the
-// env hash is ignored (so a rotated password cannot be undone by a stale .env).
+// the first ADMIN from them; after that the DB is the single source of truth
+// and the env hash is ignored (so a rotated password cannot be undone by a
+// stale .env).
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "./password";
 
-export type AuthUser = { id: string; email: string; passwordHash: string };
+import type { UserRole } from "./roles";
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  passwordHash: string;
+  role: UserRole;
+  active: boolean;
+};
+
+// Display name for the account created from .env, editable later in /usuarios.
+export const BOOTSTRAP_ADMIN_NAME = "Administrador";
 
 // A throwaway hash used when the email does not match any user, so a failed
 // login costs the same scrypt work as a successful one and response time does
@@ -27,30 +40,36 @@ export async function ensureAdminUser(): Promise<AuthUser | null> {
   const passwordHash = process.env.ADMIN_PASSWORD_HASH;
   if (!email || !passwordHash) return null;
 
-  return prisma.user.create({ data: { email, passwordHash } });
+  return prisma.user.create({
+    data: { email, passwordHash, name: BOOTSTRAP_ADMIN_NAME, role: "ADMIN" },
+  });
 }
 
 export async function findUserByEmail(email: string): Promise<AuthUser | null> {
   return prisma.user.findUnique({ where: { email } });
 }
 
-// The app is single-admin: password reset and "change password" act on the one
-// account without asking which. Returns null on a DB with no user at all.
-export async function getSoleUser(): Promise<AuthUser | null> {
-  return ensureAdminUser();
+// The owner's account: the oldest ADMIN. Target of the shell scripts
+// (reset-password, set-admin-email), which run with no session to say who.
+export async function getPrimaryAdmin(): Promise<AuthUser | null> {
+  await ensureAdminUser();
+  return prisma.user.findFirst({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } });
 }
 
+// An inactive user is refused exactly like a wrong password — same message,
+// same scrypt cost — so the login form does not reveal who was deactivated.
 export async function verifyCredentials(email: string, password: string): Promise<AuthUser | null> {
   await ensureAdminUser();
   const user = await findUserByEmail(email);
   const stored = user?.passwordHash ?? (await dummyHash());
   const ok = await verifyPassword(password, stored);
-  return ok && user ? user : null;
+  return ok && user?.active ? user : null;
 }
 
 // Last-resort password recovery, shared by scripts/reset-password.ts: set the
-// admin password, creating the account when the database has none yet (a fresh
-// install where the seed never ran). Returns which account was touched.
+// owner's (oldest ADMIN's) password and make sure the account is active,
+// creating it when the database has no ADMIN yet (a fresh install where the
+// seed never ran). Returns which account was touched.
 export class NoAdminEmailError extends Error {
   constructor() {
     super("No hay ninguna cuenta y no se indicó un email (ni ADMIN_EMAIL en .env)");
@@ -62,9 +81,15 @@ export async function resetAdminPassword(
   password: string,
   fallbackEmail?: string
 ): Promise<{ email: string; created: boolean }> {
-  const existing = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
+  const existing = await prisma.user.findFirst({
+    where: { role: "ADMIN" },
+    orderBy: { createdAt: "asc" },
+  });
   if (existing) {
     await setUserPassword(existing.id, password);
+    if (!existing.active) {
+      await prisma.user.update({ where: { id: existing.id }, data: { active: true } });
+    }
     return { email: existing.email, created: false };
   }
 
@@ -72,7 +97,12 @@ export async function resetAdminPassword(
   if (!email) throw new NoAdminEmailError();
 
   const user = await prisma.user.create({
-    data: { email, passwordHash: await hashPassword(password) },
+    data: {
+      email,
+      name: BOOTSTRAP_ADMIN_NAME,
+      role: "ADMIN",
+      passwordHash: await hashPassword(password),
+    },
   });
   return { email: user.email, created: true };
 }

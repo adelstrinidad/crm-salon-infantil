@@ -44,4 +44,7 @@ export enum Routes {
   PAGOS_PROVEEDORES = "/pagos/proveedores",
 
   REPORTES = "/reportes",
+
+  USUARIOS = "/usuarios",
+  USUARIOS_NUEVO = "/usuarios/nuevo",
 }

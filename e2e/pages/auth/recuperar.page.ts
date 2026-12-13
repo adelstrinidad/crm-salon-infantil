@@ -31,6 +31,7 @@ export class RecuperarPage {
     return this.page.getByRole("button", { name: Messages.RESET_SUBMIT });
   }
 
+  // Both tabs ask for the account email; only the active tab is rendered.
   get emailInput(): Locator {
     return this.page.getByRole("textbox", { name: "Email" });
   }
@@ -49,12 +50,14 @@ export class RecuperarPage {
 
   /**
    * Fill and submit the manager-code reset form.
+   * @param {string} email - Account whose password is being reset.
    * @param {string} code - Manager approval code.
    * @param {string} newPassword - Password to set (also used as confirmation).
    * @returns {Promise<void>}
    */
-  async resetWithManagerCode(code: string, newPassword: string): Promise<void> {
+  async resetWithManagerCode(email: string, code: string, newPassword: string): Promise<void> {
     await this.codigoTab.click();
+    await this.emailInput.fill(email);
     await this.managerCodeInput.fill(code);
     await this.passwordInput.fill(newPassword);
     await this.confirmPasswordInput.fill(newPassword);

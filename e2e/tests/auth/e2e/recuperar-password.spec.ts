@@ -6,7 +6,7 @@ import { AdminCredentials, MANAGER_CODE } from "../../../config/credentials";
 // Password recovery. The happy paths deliberately re-set the password to the
 // SAME value the suite logs in with, so the flow is exercised end to end
 // without invalidating the stored admin session for the rest of the run.
-const { password: ADMIN_PASSWORD } = AdminCredentials;
+const { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } = AdminCredentials;
 
 test.describe("Recuperar contraseña", () => {
   test(
@@ -43,6 +43,7 @@ test.describe("Recuperar contraseña", () => {
 
     await test.step("When the confirmation does not match", async () => {
       await recuperarPage.codigoTab.click();
+      await recuperarPage.emailInput.fill(ADMIN_EMAIL);
       await recuperarPage.managerCodeInput.fill(MANAGER_CODE);
       await recuperarPage.passwordInput.fill(ADMIN_PASSWORD);
       await recuperarPage.confirmPasswordInput.fill(`${ADMIN_PASSWORD}-distinta`);
@@ -61,7 +62,7 @@ test.describe("Recuperar contraseña", () => {
     });
 
     await test.step("When submitting a wrong manager code", async () => {
-      await recuperarPage.resetWithManagerCode("codigo-incorrecto", ADMIN_PASSWORD);
+      await recuperarPage.resetWithManagerCode(ADMIN_EMAIL, "codigo-incorrecto", ADMIN_PASSWORD);
     });
 
     await test.step("Then the code is rejected", async () => {
@@ -78,7 +79,7 @@ test.describe("Recuperar contraseña", () => {
       });
 
       await test.step("When submitting the manager code with a new password", async () => {
-        await recuperarPage.resetWithManagerCode(MANAGER_CODE, ADMIN_PASSWORD);
+        await recuperarPage.resetWithManagerCode(ADMIN_EMAIL, MANAGER_CODE, ADMIN_PASSWORD);
       });
 
       await test.step("Then the password is updated and login is offered", async () => {

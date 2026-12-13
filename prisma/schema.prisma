@@ -465,10 +465,25 @@ model ReversedPayment {
 // UI. ADMIN_EMAIL / ADMIN_PASSWORD_HASH remain the *bootstrap* source only:
 // the seed (and the first login on a fresh DB) materialize this row from them.
 // passwordHash uses the scrypt "salt:hash" format from lib/auth/password.ts.
+// Who a user is decides what they can see and do (RBAC):
+//   ADMIN      — owner: everything, including money and user management
+//   SUPERVISOR — shift lead: runs the venue and authorizes sensitive actions
+//   PERSONAL   — floor staff: only the day's event (consumos, guest charges)
+enum UserRole {
+  ADMIN
+  SUPERVISOR
+  PERSONAL
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
+  name         String
   passwordHash String
+  role         UserRole @default(PERSONAL)
+  // Soft delete: an inactive user cannot log in and any live session is
+  // rejected on the next server check. The row stays for audit references.
+  active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

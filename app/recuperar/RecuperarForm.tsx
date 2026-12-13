@@ -18,7 +18,7 @@ import {
   type RequestResetInput,
 } from "@/lib/auth/schema";
 import { resetWithManagerCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
-import { PasswordFields } from "./PasswordFields";
+import { PasswordFields } from "@/components/auth/PasswordFields";
 
 type Mode = "codigo" | "email";
 
@@ -34,7 +34,7 @@ export function RecuperarForm() {
 
   const codeForm = useForm<ManagerCodeResetInput>({
     resolver: zodResolver(managerCodeResetSchema),
-    defaultValues: { managerCode: "", password: "", confirmPassword: "" },
+    defaultValues: { email: "", managerCode: "", password: "", confirmPassword: "" },
   });
 
   const mailForm = useForm<RequestResetInput>({
@@ -92,13 +92,27 @@ export function RecuperarForm() {
       {mode === "codigo" ? (
         <form onSubmit={submitCode} className="space-y-4" noValidate>
           <p className="text-sm text-muted-foreground">
-            Ingresá el código de encargado y elegí una contraseña nueva.
+            Ingresá el email de tu cuenta, el código de encargado y elegí una contraseña nueva.
           </p>
+          <div className="space-y-1">
+            <Label htmlFor="codeEmail">Email</Label>
+            <Input
+              id="codeEmail"
+              type="email"
+              autoComplete="email"
+              maxLength={MAX_EMAIL_LENGTH}
+              aria-invalid={!!codeForm.formState.errors.email}
+              {...codeForm.register("email")}
+            />
+            {codeForm.formState.errors.email && (
+              <p className="text-sm text-destructive">{codeForm.formState.errors.email.message}</p>
+            )}
+          </div>
           <div className="space-y-1">
             <Label htmlFor="managerCode">Código de encargado</Label>
             <PasswordInput
               id="managerCode"
-          secretLabel="Código de encargado"
+              secretLabel="Código de encargado"
               autoComplete="off"
               maxLength={MAX_MANAGER_CODE_LENGTH}
               aria-invalid={!!codeForm.formState.errors.managerCode}
