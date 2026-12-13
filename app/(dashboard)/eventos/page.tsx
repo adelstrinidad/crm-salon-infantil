@@ -16,6 +16,8 @@ import { EventState } from "@/lib/events/schema";
 import { EVENT_SORT_OPTIONS, DEFAULT_EVENT_SORT } from "@/lib/events/listFilters";
 import { formatMoney } from "@/lib/money";
 import { DeleteButton } from "./DeleteButton";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
 function StaffPendingBadge() {
@@ -45,6 +47,9 @@ function fmtDate(d: Date) {
 }
 
 export default async function EventosPage({ searchParams }: Props) {
+  const user = await requireSession();
+  // UX only — deleteEventAction enforces the same permission server-side.
+  const canDelete = canRole(user.role, "evento.eliminar");
   const params = await searchParams;
   const pageParams = parsePage(params.page, 15);
 
@@ -217,7 +222,7 @@ export default async function EventosPage({ searchParams }: Props) {
                         >
                           Editar
                         </Link>
-                        <DeleteButton id={event.id} name={event.name} />
+                        {canDelete && <DeleteButton id={event.id} name={event.name} />}
                       </div>
                     </td>
                   </tr>
@@ -258,7 +263,7 @@ export default async function EventosPage({ searchParams }: Props) {
                   >
                     Editar
                   </Link>
-                  <DeleteButton id={event.id} name={event.name} />
+                  {canDelete && <DeleteButton id={event.id} name={event.name} />}
                 </div>
               </li>
             ))}

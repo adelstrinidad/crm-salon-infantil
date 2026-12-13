@@ -7,7 +7,7 @@ import {
   setStaffActualMinutes,
 } from "@/lib/events/eventStaffLines";
 import { assignmentMinutesSchema } from "@/lib/staff/schema";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -22,7 +22,7 @@ export async function addStaffAction(
   staffId: string,
   estMinutes: number,
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.lineas");
   const parsed = assignmentMinutesSchema.safeParse(estMinutes);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await addStaffToEvent(eventId, staffId, parsed.data || null);
@@ -31,7 +31,7 @@ export async function addStaffAction(
 }
 
 export async function removeStaffAction(eventId: string, staffId: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await removeStaffFromEvent(eventId, staffId);
   revalidateEvent(eventId);
   return { ok: true };
@@ -44,7 +44,7 @@ export async function setStaffActualAction(
   staffId: string,
   actualMinutes: number,
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.horasReales");
   const parsed = assignmentMinutesSchema.safeParse(actualMinutes);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await setStaffActualMinutes(eventId, staffId, parsed.data);

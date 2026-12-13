@@ -6,7 +6,7 @@ import {
   removeProviderFromEvent,
   setProviderCost,
 } from "@/lib/events/eventProviderLines";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -28,7 +28,7 @@ export async function addProviderAction(
   providerId: string,
   cost?: number,
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.lineas");
   if (cost !== undefined) {
     const err = validateCost(cost);
     if (err) return { ok: false, error: err };
@@ -44,7 +44,7 @@ export async function setProviderCostAction(
   providerId: string,
   cost: number,
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.costoPrestador");
   const err = validateCost(cost);
   if (err) return { ok: false, error: err };
   await setProviderCost(eventId, providerId, cost);
@@ -53,7 +53,7 @@ export async function setProviderCostAction(
 }
 
 export async function removeProviderAction(eventId: string, providerId: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await removeProviderFromEvent(eventId, providerId);
   revalidateEvent(eventId);
   return { ok: true };

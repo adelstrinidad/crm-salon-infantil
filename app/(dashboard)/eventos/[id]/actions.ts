@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { registrarCobro } from "@/lib/events/eventService";
 import { cobroSchema, type CobroInput } from "@/lib/events/schema";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 export async function registrarCobroAction(
   eventId: string,
   data: CobroInput
 ): Promise<{ ok: boolean; error?: string }> {
-  await requireSession();
+  await requirePermission("cobro.registrar");
 
   const parsed = cobroSchema.safeParse(data);
   if (!parsed.success) {

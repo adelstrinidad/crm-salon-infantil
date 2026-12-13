@@ -17,7 +17,7 @@ import {
   type ConsumoPagoInput,
   type ConsumoRemovalInput,
 } from "@/lib/consumos/schema";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { verifyManagerCode } from "@/lib/auth/managerCode";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -34,7 +34,7 @@ function revalidateEvent(eventId: string) {
 }
 
 export async function startConsumosAction(eventId: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.iniciar");
   try {
     await startConsumos(eventId);
   } catch (e) {
@@ -45,7 +45,7 @@ export async function startConsumosAction(eventId: string): Promise<ActionResult
 }
 
 export async function addConsumoAction(eventId: string, data: ConsumoInput): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.cargar");
   const parsed = consumoInputSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {
@@ -63,7 +63,7 @@ export async function removeConsumoAction(
   consumoId: string,
   removal: ConsumoRemovalInput
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.anular");
   const parsed = consumoRemovalInputSchema.safeParse(removal);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
@@ -85,7 +85,7 @@ export async function removeConsumoAction(
 }
 
 export async function closeConsumosAction(eventId: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.cerrar");
   try {
     await closeConsumos(eventId);
   } catch (e) {
@@ -99,7 +99,7 @@ export async function cobrarConsumosClienteAction(
   eventId: string,
   data: ConsumoPagoInput
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.cobrarCliente");
   const parsed = consumoPagoSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {
@@ -118,7 +118,7 @@ export async function cobrarConsumosInvitadoAction(
   payerLabel: string,
   data: ConsumoPagoInput
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("consumo.cobrarInvitado");
   const parsed = consumoPagoSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   if (!payerLabel.trim()) return { ok: false, error: "Invitado inválido" };

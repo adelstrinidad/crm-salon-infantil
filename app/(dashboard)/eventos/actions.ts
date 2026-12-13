@@ -18,7 +18,7 @@ import {
 import { addServiceToEvent } from "@/lib/events/eventServiceLines";
 import { addProviderToEvent } from "@/lib/events/eventProviderLines";
 import { addStaffToEvent } from "@/lib/events/eventStaffLines";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type EventLines = {
   services: { serviceId: string; qty: number }[];
@@ -52,7 +52,7 @@ export async function createEventAction(
   formInput: EventFormInput,
   lines?: EventLines
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.crear");
   const parsed = eventSchema.safeParse(formInput);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
@@ -81,7 +81,7 @@ export async function updateEventAction(
   id: string,
   formInput: EventFormInput
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.editar");
   const parsed = eventSchema.safeParse(formInput);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
@@ -99,7 +99,7 @@ export async function rescheduleEventAction(
   startMs: number,
   endMs: number,
 ): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.reprogramar");
   const startAt = new Date(startMs);
   const endAt = new Date(endMs);
   if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt <= startAt) {
@@ -112,7 +112,7 @@ export async function rescheduleEventAction(
 }
 
 export async function deleteEventAction(id: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("evento.eliminar");
   try {
     await deleteEvent(id);
   } catch (e) {

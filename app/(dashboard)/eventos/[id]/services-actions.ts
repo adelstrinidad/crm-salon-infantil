@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { addServiceToEvent, removeServiceFromEvent } from "@/lib/events/eventServiceLines";
 import { recomputeEventTotalPrice } from "@/lib/events/eventService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 export async function addServiceAction(eventId: string, serviceId: string, qty: number) {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await addServiceToEvent(eventId, serviceId, qty);
   await recomputeEventTotalPrice(eventId);
   revalidatePath(`/eventos/${eventId}/editar`);
@@ -14,7 +14,7 @@ export async function addServiceAction(eventId: string, serviceId: string, qty: 
 }
 
 export async function removeServiceAction(eventId: string, serviceId: string) {
-  await requireSession();
+  await requirePermission("evento.lineas");
   await removeServiceFromEvent(eventId, serviceId);
   await recomputeEventTotalPrice(eventId);
   revalidatePath(`/eventos/${eventId}/editar`);
