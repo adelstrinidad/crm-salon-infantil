@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { SectionTitle } from "@/components/ui/section-title";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ApprovalFields, EMPTY_APPROVAL, isApprovalFilled } from "@/components/auth/ApprovalFields";
+import type { ApprovalInput } from "@/lib/auth/schema";
 import { formatMoney } from "@/lib/money";
 import { computeConsumosSummary } from "@/lib/consumos/calc";
 import {
@@ -277,8 +279,9 @@ export function ConsumosCapture({ eventId, open, lines, insumos }: Props) {
   );
 }
 
-// Voiding a line is a manager-approved operation: reason (+ detail for "otro")
-// and the approval code, validated server-side with rate limiting.
+// Voiding a line is an approved operation: reason (+ detail for "otro"), who
+// authorizes (the event's supervisor by default, or any other approver) and
+// their approval code, validated server-side with a per-approver rate limit.
 function AnularConsumoModal({
   eventId,
   line,
@@ -290,7 +293,7 @@ function AnularConsumoModal({
 }) {
   const [reason, setReason] = useState<RemovalReason>("arrepentimiento");
   const [reasonText, setReasonText] = useState("");
-  const [managerCode, setManagerCode] = useState("");
+  const [approval, setApproval] = useState<ApprovalInput>(EMPTY_APPROVAL);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -300,7 +303,7 @@ function AnularConsumoModal({
     const result = await removeConsumoAction(eventId, line.id, {
       reason,
       reasonText,
-      managerCode,
+      ...approval,
     });
     setLoading(false);
     if (!result.ok) setError(result.error);
@@ -363,16 +366,12 @@ function AnularConsumoModal({
             </div>
           )}
 
-          <div className="space-y-1">
-            <Label htmlFor="anular-codigo">Código del encargado *</Label>
-            <Input
-              id="anular-codigo"
-              type="password"
-              autoComplete="off"
-              value={managerCode}
-              onChange={(e) => setManagerCode(e.target.value)}
-            />
-          </div>
+          <ApprovalFields
+            context={{ eventId }}
+            idPrefix="anular"
+            value={approval}
+            onChange={setApproval}
+          />
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -380,7 +379,9 @@ function AnularConsumoModal({
         <div className="flex gap-3 pt-1">
           <Button
             onClick={handle}
-            disabled={loading || !managerCode || (reason === "otro" && !reasonText.trim())}
+            disabled={
+              loading || !isApprovalFilled(approval) || (reason === "otro" && !reasonText.trim())
+            }
             variant="destructive"
             className="flex-1"
           >

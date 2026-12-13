@@ -4,21 +4,27 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createSession, deleteSession, requireRole } from "./session";
 import { checkRateLimit, recordFailure, reset } from "./rateLimit";
-import { verifyManagerCode } from "./managerCode";
-import { setManagerCode } from "./managerCodeStore";
 import {
-  managerCodeResetSchema,
+  APPROVER_ROLES,
+  ApprovalCodeNotAllowedError,
+  CODE_RESET_INVALID_ERROR,
+  hasApprovalCode,
+  setApprovalCode,
+  verifyApprovalCode,
+} from "./approval";
+import {
+  approvalCodeResetSchema,
   tokenResetSchema,
   requestResetSchema,
-  changeManagerCodeSchema,
+  changeApprovalCodeSchema,
   MAX_PASSWORD_LENGTH,
   MAX_EMAIL_LENGTH,
-  managerCodeTokenSchema,
-  type ManagerCodeResetInput,
+  approvalCodeTokenSchema,
+  type ApprovalCodeResetInput,
   type TokenResetInput,
   type RequestResetInput,
-  type ChangeManagerCodeInput,
-  type ManagerCodeTokenInput,
+  type ChangeApprovalCodeInput,
+  type ApprovalCodeTokenInput,
 } from "./schema";
 import { verifyCredentials, setUserPassword, findUserByEmail } from "./userService";
 import { createResetToken, consumeResetToken, RESET_PURPOSE } from "./resetTokens";
@@ -92,27 +98,41 @@ export type ResetResult = { ok: true } | { ok: false; error: string };
 // uses on the client: the client check is for UX (no round trip on a typo),
 // this one is the trust boundary.
 
-// Route 1 — manager approval code. For the venue that lost the password but
-// still knows the code; needs no email infrastructure. verifyManagerCode
-// applies its own (global) rate limit.
-export async function resetWithManagerCodeAction(
-  input: ManagerCodeResetInput
+// Route 1 — your own approval code. For an ADMIN/SUPERVISOR who lost the
+// password but is at the venue; needs no email infrastructure. The code must
+// belong to the account named by the email: nobody resets someone else's
+// password with their own code (PERSONAL users ask an admin, /usuarios).
+//
+// Two limiters: verifyApprovalCode's per-account bucket, plus a per-IP bucket
+// because this endpoint is unauthenticated and could otherwise spray guesses
+// across every account. Unknown emails, accounts without a code and wrong codes
+// all get the same answer (and the same scrypt cost).
+export async function resetPasswordWithApprovalCodeAction(
+  input: ApprovalCodeResetInput
 ): Promise<ResetResult> {
-  const parsed = managerCodeResetSchema.safeParse(input);
+  const parsed = approvalCodeResetSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
   }
 
-  const code = await verifyManagerCode(parsed.data.managerCode);
-  if (!code.ok) return { ok: false, error: code.error };
+  const ipKey = `code-reset:${await clientIp()}`;
+  const limit = checkRateLimit(ipKey);
+  if (!limit.allowed) return { ok: false, error: tooManyAttempts(limit.retryAfterSeconds) };
 
-  // Only reached with a valid code, so naming a missing account here leaks
-  // nothing to someone who does not already hold the venue's code.
   const user = await findUserByEmail(parsed.data.email);
-  if (!user?.active) {
-    return { ok: false, error: "No hay una cuenta activa con ese email." };
+  const approval = await verifyApprovalCode(user?.id ?? "", parsed.data.approvalCode);
+  if (!approval.ok || !user) {
+    recordFailure(ipKey);
+    return {
+      ok: false,
+      error:
+        !approval.ok && approval.reason === "rate-limited"
+          ? approval.error
+          : CODE_RESET_INVALID_ERROR,
+    };
   }
 
+  reset(ipKey);
   await setUserPassword(user.id, parsed.data.password);
   return { ok: true };
 }
@@ -155,34 +175,43 @@ export async function resetWithTokenAction(input: TokenResetInput): Promise<Rese
   return { ok: true };
 }
 
-// ─── Manager approval code ────────────────────────────────────────────────────
+// ─── Personal approval code (/cuenta) ─────────────────────────────────────────
+// Each ADMIN/SUPERVISOR manages ONLY their own code. PERSONAL never has one, so
+// these actions 404 for them like any screen they cannot use.
 
-// Rotate the code. ADMIN only, and requires the CURRENT code (not just a
-// session), so it stays a factor independent of the login — otherwise anyone
-// with a session could replace the gate that authorizes voids and reversals.
-// verifyManagerCode applies its own rate limit.
-export async function changeManagerCodeAction(
-  input: ChangeManagerCodeInput
+// Set or rotate your own code. Rotating requires the CURRENT code (a session
+// alone must not replace the factor that authorizes voids and reversals); a
+// first-time set has nothing older to prove and stands on the session only.
+export async function changeApprovalCodeAction(
+  input: ChangeApprovalCodeInput
 ): Promise<ResetResult> {
-  await requireRole("ADMIN");
+  const user = await requireRole(...APPROVER_ROLES);
 
-  const parsed = changeManagerCodeSchema.safeParse(input);
+  const hasCode = await hasApprovalCode(user.id);
+  const parsed = changeApprovalCodeSchema(hasCode).safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
-  const current = await verifyManagerCode(parsed.data.currentCode);
-  if (!current.ok) return { ok: false, error: current.error };
+  if (hasCode) {
+    const current = await verifyApprovalCode(user.id, parsed.data.currentCode ?? "");
+    if (!current.ok) {
+      return {
+        ok: false,
+        error: current.reason === "rate-limited" ? current.error : "El código actual no es correcto",
+      };
+    }
+  }
 
-  await setManagerCode(parsed.data.code);
+  await setApprovalCode(user.id, parsed.data.code);
   return { ok: true };
 }
 
-// Forgot the code: email a single-use link to the requesting ADMIN's address.
-// Anchors recovery in the owner's mailbox — which an employee working the floor
-// does not have, so the code stays a real second factor.
-export async function requestManagerCodeResetAction(): Promise<ResetResult> {
-  const user = await requireRole("ADMIN");
+// Forgot your code: email a single-use link to YOUR address. Anchors recovery
+// in the approver's own mailbox, which nobody else on the floor has, so the
+// code stays a real second factor.
+export async function requestApprovalCodeResetAction(): Promise<ResetResult> {
+  const user = await requireRole(...APPROVER_ROLES);
 
-  const key = `manager-code-reset:${await clientIp()}`;
+  const key = `approval-code-reset:${user.id}`;
   const limit = checkRateLimit(key);
   if (!limit.allowed) return { ok: false, error: tooManyAttempts(limit.retryAfterSeconds) };
   recordFailure(key); // every request counts — this endpoint has no "success"
@@ -193,17 +222,25 @@ export async function requestManagerCodeResetAction(): Promise<ResetResult> {
   return { ok: true };
 }
 
-// Spend that link and set the new code. The token's purpose is checked, so a
-// password-reset link can never rotate the manager code.
-export async function resetManagerCodeWithTokenAction(
-  input: ManagerCodeTokenInput
+// Spend that link and set a new code for the user the link was issued to — and
+// only them. The token's purpose is checked, so a password-reset link can never
+// set an approval code.
+export async function resetApprovalCodeWithTokenAction(
+  input: ApprovalCodeTokenInput
 ): Promise<ResetResult> {
-  const parsed = managerCodeTokenSchema.safeParse(input);
+  const parsed = approvalCodeTokenSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
   const consumed = await consumeResetToken(parsed.data.token, RESET_PURPOSE.managerCode);
   if (!consumed.ok) return { ok: false, error: consumed.error };
 
-  await setManagerCode(parsed.data.code);
+  try {
+    await setApprovalCode(consumed.userId, parsed.data.code);
+  } catch (e) {
+    // Demoted or deactivated between requesting and using the link.
+    if (e instanceof ApprovalCodeNotAllowedError) return { ok: false, error: e.message };
+    throw e;
+  }
   return { ok: true };
 }
+

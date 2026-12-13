@@ -165,16 +165,23 @@ export class EventoDetailPage {
   }
 
   /**
-   * Reverse a settled payment inline: expand "Anular pago", enter the manager
-   * code (default reason is preselected) and confirm. The row returns to pending.
+   * Reverse a settled payment inline: expand "Anular pago", optionally pick who
+   * authorizes (otherwise the preselected supervisor stays), enter that
+   * person's approval code (default reason is preselected) and confirm. The
+   * row returns to pending.
    * @param {string} name - Row name (provider/staff).
-   * @param {string} managerCode - Manager approval code.
+   * @param {string} code - The approver's approval code.
+   * @param {string} [approverName] - Approver to pick in "Supervisor".
    * @returns {Promise<void>}
    */
-  async anularPagoInline(name: string, managerCode: string): Promise<void> {
+  async anularPagoInline(name: string, code: string, approverName?: string): Promise<void> {
     const row = this.rowByText(name);
     await this.anularPagoButton(name).click();
-    await row.getByLabel(/Código del encargado/).fill(managerCode);
+    if (approverName) {
+      await row.getByLabel("Supervisor", { exact: true }).click();
+      await this.page.getByRole("option", { name: approverName }).click();
+    }
+    await row.getByLabel("Código de aprobación *").fill(code);
     await row.getByRole("button", { name: "Confirmar anulación" }).click();
   }
 

@@ -56,14 +56,18 @@ describe("consumoInputSchema", () => {
 });
 
 describe("consumoRemovalInputSchema", () => {
-  const valid = { reason: "arrepentimiento" as const, managerCode: "1234" };
+  const valid = { reason: "arrepentimiento" as const, approverId: "user_1", code: "1234" };
 
   it("accepts a valid removal", () => {
     expect(consumoRemovalInputSchema.safeParse(valid).success).toBe(true);
   });
 
-  it("requires the manager code", () => {
-    expect(consumoRemovalInputSchema.safeParse({ ...valid, managerCode: "" }).success).toBe(false);
+  it("requires the approval code", () => {
+    expect(consumoRemovalInputSchema.safeParse({ ...valid, code: "" }).success).toBe(false);
+  });
+
+  it("requires who authorizes", () => {
+    expect(consumoRemovalInputSchema.safeParse({ ...valid, approverId: "" }).success).toBe(false);
   });
 
   it("requires free text only for reason 'otro'", () => {

@@ -64,6 +64,11 @@ model Event {
   // one payment for the client's lines plus one per self-paying guest.
   consumosStartedAt DateTime?
   consumosClosedAt  DateTime?
+  // Who started the event ("Iniciar evento"), stamped once and never changed:
+  // the event stays in that supervisor's charge even when another supervisor
+  // authorizes a void with their own approval code.
+  supervisorId String?
+  supervisor   User?             @relation("EventSupervisor", fields: [supervisorId], references: [id])
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   client      Client?            @relation(fields: [clientId], references: [id])
@@ -77,6 +82,7 @@ model Event {
   @@index([startAt])
   @@index([state])
   @@index([clientId])
+  @@index([supervisorId])
 }
 
 // ─── Proveedor (external vendor linked to a service) ─────────────────────────
@@ -484,10 +490,16 @@ model User {
   // Soft delete: an inactive user cannot log in and any live session is
   // rejected on the next server check. The row stays for audit references.
   active       Boolean  @default(true)
+  // Personal approval code (scrypt "salt:hash", same scheme as the password)
+  // that authorizes voids and payment reversals. Only ADMIN and SUPERVISOR
+  // may hold one; a stale code left on a demoted user is ignored at
+  // verification time because the role is checked there too.
+  approvalCodeHash String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  resetTokens PasswordResetToken[]
+  resetTokens       PasswordResetToken[]
+  supervisedEvents  Event[]              @relation("EventSupervisor")
 }
 
 // ─── Auth: password reset tokens ──────────────────────────────────────────────
@@ -515,10 +527,9 @@ model PasswordResetToken {
 
 // ─── App settings ─────────────────────────────────────────────────────────────
 // Small key/value store for operational secrets and settings that must be
-// rotatable from the UI. Today it holds "managerCodeHash" (scrypt "salt:hash",
-// same scheme as the password): MANAGER_CODE_HASH in .env is only the bootstrap
-// source, materialized here on first use so the venue can rotate the code
-// without shell access.
+// rotatable from the UI. It used to hold the shared "managerCodeHash"; that
+// moved to User.approvalCodeHash (one code per supervisor) and the key was
+// removed by the per-user approval-code migration.
 model AppSetting {
   key       String   @id
   value     String

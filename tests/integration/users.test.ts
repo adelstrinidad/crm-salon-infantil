@@ -9,7 +9,8 @@ import {
   EmailTakenError,
   BOOTSTRAP_ADMIN_NAME,
 } from "@/lib/auth/userService";
-import { resetWithManagerCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
+import { resetPasswordWithApprovalCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
+import { setApprovalCode, CODE_RESET_INVALID_ERROR } from "@/lib/auth/approval";
 import { createResetToken, checkResetToken } from "@/lib/auth/resetTokens";
 import { __resetAll } from "@/lib/auth/rateLimit";
 import {
@@ -202,35 +203,53 @@ describe("getPrimaryAdmin / resetAdminPassword (shell scripts)", () => {
 });
 
 describe("password recovery with several users", () => {
-  it("the manager code resets the account named by the email", async () => {
-    await ensureAdminUser();
-    const user = await newUser();
-
-    const result = await resetWithManagerCodeAction({
-      email: user.email,
-      managerCode: CODE,
+  const reset = (email: string, approvalCode: string) =>
+    resetPasswordWithApprovalCodeAction({
+      email,
+      approvalCode,
       password: "nuevaClave55",
       confirmPassword: "nuevaClave55",
     });
 
-    expect(result).toEqual({ ok: true });
-    expect(await verifyCredentials(user.email, "nuevaClave55")).not.toBeNull();
+  it("a supervisor resets their own password with their own approval code", async () => {
+    await ensureAdminUser();
+    const ana = await newUser({ role: "SUPERVISOR" });
+    await setApprovalCode(ana.id, "codigo-ana");
+
+    expect(await reset(ana.email, "codigo-ana")).toEqual({ ok: true });
+    expect(await verifyCredentials(ana.email, "nuevaClave55")).not.toBeNull();
     // the owner's password is untouched
     expect(await verifyCredentials("dueno@salon.local", PASSWORD)).not.toBeNull();
   });
 
-  it("the manager code refuses an inactive account", async () => {
-    const user = await newUser();
-    await prisma.user.update({ where: { id: user.id }, data: { active: false } });
+  it("the owner still resets with the code adopted from MANAGER_CODE_HASH", async () => {
+    const owner = await ensureAdminUser();
 
-    const result = await resetWithManagerCodeAction({
-      email: user.email,
-      managerCode: CODE,
-      password: "nuevaClave55",
-      confirmPassword: "nuevaClave55",
+    expect(await reset(owner!.email, CODE)).toEqual({ ok: true });
+  });
+
+  it("someone else's code cannot reset an account — PERSONAL users ask an admin", async () => {
+    await ensureAdminUser(); // holds CODE (env bootstrap)
+    const carla = await newUser({ role: "PERSONAL" });
+
+    expect(await reset(carla.email, CODE)).toEqual({ ok: false, error: CODE_RESET_INVALID_ERROR });
+    expect(await verifyCredentials(carla.email, PASSWORD)).not.toBeNull();
+  });
+
+  it("an unknown email gets the same answer as a wrong code", async () => {
+    await ensureAdminUser();
+    expect(await reset("nadie@salon.local", CODE)).toEqual({
+      ok: false,
+      error: CODE_RESET_INVALID_ERROR,
     });
+  });
 
-    expect(result).toMatchObject({ ok: false });
+  it("refuses an inactive account, even with its own code", async () => {
+    const ana = await newUser({ role: "SUPERVISOR" });
+    await setApprovalCode(ana.id, "codigo-ana");
+    await prisma.user.update({ where: { id: ana.id }, data: { active: false } });
+
+    expect(await reset(ana.email, "codigo-ana")).toMatchObject({ ok: false });
   });
 
   it("no reset email is sent to an inactive account", async () => {

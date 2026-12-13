@@ -16,6 +16,8 @@ import {
   type ReversalReason,
 } from "@/lib/pagos/reversalReasons";
 import { anularPagoAction } from "@/app/(dashboard)/pagos/anular-actions";
+import { ApprovalFields, EMPTY_APPROVAL, isApprovalFilled } from "@/components/auth/ApprovalFields";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type Props = {
   // One of the four payable kinds (event-provider | service | staff | compra).
@@ -27,15 +29,15 @@ const REASON_ITEMS = Object.fromEntries(
   Object.entries(REVERSAL_REASONS).map(([k, v]) => [k, v.label]),
 );
 
-// Reverse a settled payment in place: expand → pick a reason → enter the manager
-// code → Confirmar. Mirrors PagarButton's two-step inline pattern but gated by
-// the manager code (the reversal moves money). On success the row re-renders as
+// Reverse a settled payment in place: expand → pick a reason → pick who
+// authorizes + their approval code → Confirmar. Mirrors PagarButton's two-step
+// inline pattern but gated by an approval code (the reversal moves money). On success the row re-renders as
 // pending via the action's revalidate.
 export function AnularPagoButton({ kind, id }: Props) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReversalReason>("error-monto");
   const [reasonText, setReasonText] = useState("");
-  const [managerCode, setManagerCode] = useState("");
+  const [approval, setApproval] = useState<ApprovalInput>(EMPTY_APPROVAL);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +45,7 @@ export function AnularPagoButton({ kind, id }: Props) {
     setOpen(false);
     setReason("error-monto");
     setReasonText("");
-    setManagerCode("");
+    setApproval(EMPTY_APPROVAL);
     setError(null);
   }
 
@@ -53,7 +55,7 @@ export function AnularPagoButton({ kind, id }: Props) {
     const result = await anularPagoAction({
       kind,
       id,
-      managerCode,
+      ...approval,
       reason,
       reasonText: reason === "otro" ? reasonText : undefined,
     });
@@ -107,22 +109,17 @@ export function AnularPagoButton({ kind, id }: Props) {
           />
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`anular-codigo-${id}`} className="text-xs">
-          Código del encargado *
-        </Label>
-        <Input
-          id={`anular-codigo-${id}`}
-          type="password"
-          value={managerCode}
-          onChange={(e) => setManagerCode(e.target.value)}
-          placeholder="••••"
-        />
-      </div>
+      <ApprovalFields
+        context={{ reversal: { kind, id } }}
+        idPrefix={`anular-${id}`}
+        value={approval}
+        onChange={setApproval}
+        labelClassName="text-xs"
+      />
       <div className="flex gap-2">
         <Button
           onClick={handle}
-          disabled={loading || !managerCode || (needsText && !reasonText.trim())}
+          disabled={loading || !isApprovalFilled(approval) || (needsText && !reasonText.trim())}
           variant="destructive"
           size="xs"
           className="flex-1"

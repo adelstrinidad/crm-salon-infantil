@@ -106,7 +106,7 @@ test.describe("Eventos — consumos por mesa", () => {
   );
 
   test(
-    "voiding a line requires the manager code, audits the reason and restores stock",
+    "voiding a line requires an approval code, audits the reason and restores stock",
     { tag: "@e2e" },
     async ({ insumoFormPage, eventoFormPage, eventoDetailPage, eventoConsumosPage }) => {
       const insumo = generateInsumo({
@@ -129,13 +129,13 @@ test.describe("Eventos — consumos por mesa", () => {
         await expect(eventoConsumosPage.lineRow(insumo.name, 1)).toBeVisible();
       });
 
-      await test.step("When the void is attempted with a wrong manager code", async () => {
+      await test.step("When the void is attempted with a wrong approval code", async () => {
         await eventoConsumosPage.voidLine(insumo.name, "codigo-incorrecto");
       });
 
       await test.step("Then it is rejected and the line survives", async () => {
         await expect(eventoConsumosPage.errorMessage.first()).toBeVisible();
-        await eventoConsumosPage.managerCodeInput.fill(MANAGER_CODE);
+        await eventoConsumosPage.approvalCodeInput.fill(MANAGER_CODE);
         await eventoConsumosPage.anularConfirmButton.click();
       });
 

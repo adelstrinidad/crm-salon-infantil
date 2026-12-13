@@ -10,20 +10,21 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
-  managerCodeResetSchema,
+  approvalCodeResetSchema,
   requestResetSchema,
-  MAX_MANAGER_CODE_LENGTH,
+  MAX_APPROVAL_CODE_LENGTH,
   MAX_EMAIL_LENGTH,
-  type ManagerCodeResetInput,
+  type ApprovalCodeResetInput,
   type RequestResetInput,
 } from "@/lib/auth/schema";
-import { resetWithManagerCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
+import { resetPasswordWithApprovalCodeAction, requestPasswordResetAction } from "@/lib/auth/actions";
 import { PasswordFields } from "@/components/auth/PasswordFields";
 
 type Mode = "codigo" | "email";
 
-// Two recovery routes on one screen: the manager approval code (works with no
-// email configured, for someone standing at the venue) and an emailed link.
+// Two recovery routes on one screen: your own approval code (ADMIN/SUPERVISOR
+// only; works with no email configured, for someone standing at the venue) and
+// an emailed link.
 // Both validate on the client with the same Zod schema the Server Action uses,
 // so a mismatched password never costs a round trip.
 export function RecuperarForm() {
@@ -32,9 +33,9 @@ export function RecuperarForm() {
   const [mailSent, setMailSent] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const codeForm = useForm<ManagerCodeResetInput>({
-    resolver: zodResolver(managerCodeResetSchema),
-    defaultValues: { email: "", managerCode: "", password: "", confirmPassword: "" },
+  const codeForm = useForm<ApprovalCodeResetInput>({
+    resolver: zodResolver(approvalCodeResetSchema),
+    defaultValues: { email: "", approvalCode: "", password: "", confirmPassword: "" },
   });
 
   const mailForm = useForm<RequestResetInput>({
@@ -44,7 +45,7 @@ export function RecuperarForm() {
 
   const submitCode = codeForm.handleSubmit(async (data) => {
     setServerError(null);
-    const result = await resetWithManagerCodeAction(data);
+    const result = await resetPasswordWithApprovalCodeAction(data);
     if (result.ok) setCodeDone(true);
     else setServerError(result.error);
   });
@@ -82,7 +83,7 @@ export function RecuperarForm() {
         className="flex gap-1 rounded-md bg-muted p-1"
       >
         <TabButton active={mode === "codigo"} onClick={() => switchMode("codigo")}>
-          Código de encargado
+          Código de aprobación
         </TabButton>
         <TabButton active={mode === "email"} onClick={() => switchMode("email")}>
           Enlace por email
@@ -92,7 +93,9 @@ export function RecuperarForm() {
       {mode === "codigo" ? (
         <form onSubmit={submitCode} className="space-y-4" noValidate>
           <p className="text-sm text-muted-foreground">
-            Ingresá el email de tu cuenta, el código de encargado y elegí una contraseña nueva.
+            Para administradores y supervisores: ingresá el email de tu cuenta, tu código de
+            aprobación y elegí una contraseña nueva. Si no tenés código, pedile a un administrador
+            que te asigne una contraseña nueva desde Usuarios, o usá el enlace por email.
           </p>
           <div className="space-y-1">
             <Label htmlFor="codeEmail">Email</Label>
@@ -109,18 +112,18 @@ export function RecuperarForm() {
             )}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="managerCode">Código de encargado</Label>
+            <Label htmlFor="approvalCode">Código de aprobación</Label>
             <PasswordInput
-              id="managerCode"
-              secretLabel="Código de encargado"
+              id="approvalCode"
+              secretLabel="Código de aprobación"
               autoComplete="off"
-              maxLength={MAX_MANAGER_CODE_LENGTH}
-              aria-invalid={!!codeForm.formState.errors.managerCode}
-              {...codeForm.register("managerCode")}
+              maxLength={MAX_APPROVAL_CODE_LENGTH}
+              aria-invalid={!!codeForm.formState.errors.approvalCode}
+              {...codeForm.register("approvalCode")}
             />
-            {codeForm.formState.errors.managerCode && (
+            {codeForm.formState.errors.approvalCode && (
               <p className="text-sm text-destructive">
-                {codeForm.formState.errors.managerCode.message}
+                {codeForm.formState.errors.approvalCode.message}
               </p>
             )}
           </div>

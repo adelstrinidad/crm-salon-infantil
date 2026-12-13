@@ -30,7 +30,8 @@ INGRESO `kind=consumo` movement that never counts toward the event price.
   from `generateEvento` (unique slot).
 
 ## Fase A+B additions
-- **Voids (anulaciones)**: manager-code gate (`MANAGER_CODE` from `e2e/config/credentials.ts`),
+- **Voids (anulaciones)**: approval gate — "Supervisor" (preselected: the event's supervisor)
+  + that person's code (`MANAGER_CODE` = the admin's code, from `e2e/config/credentials.ts`),
   reason enum (merma keeps stock down), append-only audit shown on capture page
   and report. E2E: wrong code rejected → right code voids → audit row visible.
   Integration: per-reason stock handling, paid-line guard, audit snapshots.

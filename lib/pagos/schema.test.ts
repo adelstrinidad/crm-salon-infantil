@@ -4,7 +4,8 @@ import { reversalSchema } from "./schema";
 const base = {
   kind: "event-provider" as const,
   id: "ep_1",
-  managerCode: "1234",
+  approverId: "user_1",
+  code: "1234",
   reason: "pago-duplicado" as const,
 };
 
@@ -13,8 +14,13 @@ describe("reversalSchema", () => {
     expect(reversalSchema.safeParse(base).success).toBe(true);
   });
 
-  it("rejects a missing manager code", () => {
-    const r = reversalSchema.safeParse({ ...base, managerCode: "" });
+  it("rejects a missing approval code", () => {
+    const r = reversalSchema.safeParse({ ...base, code: "" });
+    expect(r.success).toBe(false);
+  });
+
+  it("rejects a missing approver", () => {
+    const r = reversalSchema.safeParse({ ...base, approverId: "" });
     expect(r.success).toBe(false);
   });
 

@@ -24,7 +24,7 @@ export default async function RecuperarCodigoPage({ params }: Props) {
   }
 
   return (
-    <AuthShell title="Nuevo código de encargado" subtitle="Elegí un código para el salón">
+    <AuthShell title="Nuevo código de aprobación" subtitle="Elegí tu código personal para autorizar">
       <NuevoCodigoForm token={token} />
     </AuthShell>
   );

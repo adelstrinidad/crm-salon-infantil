@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { hashPassword } from "@/lib/auth/password";
 
 export { prisma };
 
@@ -155,6 +156,32 @@ export function makeEvent(overrides: EventOverrides = {}) {
       endAt: overrides.endAt ?? new Date(startAt.getTime() + 3 * 60 * 60 * 1000),
       totalPrice: 0,
       ...overrides,
+    },
+  });
+}
+
+// A login user. `approvalCode` is plaintext here and stored hashed, the same
+// way /cuenta stores it. createdAt can be pinned to control "oldest ADMIN".
+export async function makeUser(
+  overrides: Partial<{
+    name: string;
+    email: string;
+    role: "ADMIN" | "SUPERVISOR" | "PERSONAL";
+    active: boolean;
+    approvalCode: string;
+    createdAt: Date;
+  }> = {}
+) {
+  const { approvalCode, ...data } = overrides;
+  const id = uniq();
+  return prisma.user.create({
+    data: {
+      name: `Usuario ${id}`,
+      email: `usuario-${id}@salon.local`,
+      passwordHash: await hashPassword("claveDeTest1"),
+      role: "PERSONAL",
+      ...data,
+      approvalCodeHash: approvalCode ? await hashPassword(approvalCode) : null,
     },
   });
 }

@@ -23,7 +23,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
 
 export function managerCodeResetBody(resetUrl: string): string {
   return [
-    "Pediste restablecer el código de encargado de Salón Infantil.",
+    "Pediste restablecer tu código de aprobación de Salón Infantil.",
     "",
     "Abrí este enlace para elegir uno nuevo:",
     resetUrl,
@@ -39,7 +39,7 @@ export async function sendManagerCodeResetEmail(
 ): Promise<MailOutcome> {
   return sendMail({
     to,
-    subject: "Restablecer código de encargado — Salón Infantil",
+    subject: "Restablecer código de aprobación — Salón Infantil",
     text: managerCodeResetBody(resetUrl),
   });
 }

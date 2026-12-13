@@ -2,10 +2,10 @@ import { test, expect } from "../../../fixtures/pom/test-options";
 import { Messages } from "../../../enums/app/messages";
 import { AdminCredentials, MANAGER_CODE } from "../../../config/credentials";
 
-// Rotating the manager approval code from /cuenta. The happy path deliberately
-// sets the code back to the SAME value the suite uses, so the rest of the run
-// (voids, payment reversals, manager-code password reset) keeps working.
-test.describe("Código de encargado", () => {
+// Rotating the admin's own approval code from /cuenta. The happy path
+// deliberately sets the code back to the SAME value the suite uses, so the rest
+// of the run (voids, payment reversals, code password reset) keeps working.
+test.describe("Código de aprobación", () => {
   test(
     "rotating requires the current code",
     { tag: "@e2e" },
@@ -17,16 +17,16 @@ test.describe("Código de encargado", () => {
       });
 
       await test.step("When the current code is wrong", async () => {
-        await cuentaPage.changeManagerCode("no-es-el-actual", MANAGER_CODE);
+        await cuentaPage.changeApprovalCode("no-es-el-actual", MANAGER_CODE);
       });
 
       await test.step("Then it is refused — a session alone cannot rotate it", async () => {
-        await expect(page.getByText(Messages.MANAGER_CODE_INVALID)).toBeVisible();
+        await expect(page.getByText(Messages.APPROVAL_CURRENT_CODE_INVALID)).toBeVisible();
       });
 
       await test.step("And with the right current code it rotates", async () => {
-        await cuentaPage.changeManagerCode(MANAGER_CODE, MANAGER_CODE);
-        await expect(page.getByText(Messages.MANAGER_CODE_UPDATED)).toBeVisible();
+        await cuentaPage.changeApprovalCode(MANAGER_CODE, MANAGER_CODE);
+        await expect(cuentaPage.codeUpdatedMessage).toBeVisible();
       });
     },
   );
@@ -43,13 +43,13 @@ test.describe("Código de encargado", () => {
         await cuentaPage.forgotCodeButton.click();
       });
 
-      await test.step("Then the link is sent to the account's address", async () => {
-        await expect(page.getByText(Messages.MANAGER_CODE_LINK_SENT)).toBeVisible();
+      await test.step("Then the link is sent to the user's own address", async () => {
+        await expect(page.getByText(Messages.APPROVAL_CODE_LINK_SENT)).toBeVisible();
       });
     },
   );
 
-  test("rejects an invented manager-code link", { tag: "@e2e" }, async ({ page }) => {
+  test("rejects an invented approval-code link", { tag: "@e2e" }, async ({ page }) => {
     await page.goto("/recuperar/codigo/token-inventado");
     await expect(page.getByText(Messages.RESET_LINK_EXPIRED)).toBeVisible();
   });
