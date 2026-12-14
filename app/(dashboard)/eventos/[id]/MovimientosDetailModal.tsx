@@ -24,6 +24,7 @@ export type MovimientoRow = {
   type: string;
   amount: number; // cents
   acumulado: number | null; // running cobrado; null for non-counting rows
+  isConsumo: boolean; // payment of the consumos bill: income outside the price
 };
 
 export function MovimientosDetailModal({ rows }: { rows: MovimientoRow[] }) {
@@ -76,7 +77,7 @@ export function MovimientosDetailModal({ rows }: { rows: MovimientoRow[] }) {
                     </td>
                     <td className="px-3 py-2 text-right font-medium">{formatMoney(m.amount)}</td>
                     <td className="px-3 py-2 text-right text-muted-foreground">
-                      {m.acumulado !== null ? formatMoney(m.acumulado) : "—"}
+                      {m.acumulado !== null ? formatMoney(m.acumulado) : m.isConsumo ? "Consumos" : "—"}
                     </td>
                   </tr>
                 );

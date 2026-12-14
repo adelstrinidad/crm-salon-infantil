@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money, moneyToneClass } from "@/components/ui/money";
 import { computeEventFinancials } from "@/lib/events/financials";
+import { summarizeEventIncome, isConsumoCobro } from "@/lib/events/eventIncome";
 import { formatMoney } from "@/lib/money";
 import { formatHHMM, staffLineCost, effectiveMinutes } from "@/lib/staff/hours";
 import { cn } from "@/lib/utils";
@@ -103,22 +104,9 @@ export default async function EventoDetailPage({ params }: Props) {
   // "Falta registro de empleados": any assigned staff without real hours logged.
   const staffPending = event.staff.some((l) => l.actualMinutes == null);
 
-  // Consumption-bill payments (kind "consumo") are income but never count
-  // against the event price — totalPrice covers services only.
-  const cobrado = movements
-    .filter((m) => m.type === "INGRESO" && m.kind !== "consumo")
-    .reduce((s, m) => s + m.amount, 0);
-  const saldo = event.totalPrice - cobrado;
-
-  // Running "Acumulado" per row, precomputed before render (no mutation inside JSX).
-  // Null for non-INGRESO rows, which display "—".
-  const cobradoAcumulados: (number | null)[] = [];
-  let acumulado = 0;
-  for (const m of movements) {
-    const countsAsCobro = m.type === "INGRESO" && m.kind !== "consumo";
-    if (countsAsCobro) acumulado += m.amount;
-    cobradoAcumulados.push(countsAsCobro ? acumulado : null);
-  }
+  // Event cobros settle the price; consumo payments are income outside it.
+  const income = summarizeEventIncome(movements, event.totalPrice);
+  const { cobrado, saldo } = income;
 
   // Flattened, serializable rows for the "Ver detalle" movements modal.
   const movimientoRows = movements.map((m, i) => ({
@@ -128,7 +116,8 @@ export default async function EventoDetailPage({ params }: Props) {
     accountName: m.account.name,
     type: m.type,
     amount: m.amount,
-    acumulado: cobradoAcumulados[i],
+    acumulado: income.acumulados[i],
+    isConsumo: isConsumoCobro(m),
   }));
 
   // Plain rows for the "Ver detalle" consumos modal (per-table breakdown).
@@ -665,10 +654,22 @@ export default async function EventoDetailPage({ params }: Props) {
         <div className="flex flex-wrap gap-4 mb-4">
           {[
             { label: "Precio total", value: fmt(event.totalPrice), tone: "default" as const },
-            { label: "Cobrado", value: fmt(cobrado), tone: "success" as const },
+            { label: "Cobrado del evento", value: fmt(cobrado), tone: "success" as const },
             { label: "Saldo", value: fmt(saldo), tone: saldo > 0 ? ("loss" as const) : ("success" as const) },
+            // Consumo payments don't settle the price, but they are money in.
+            ...(income.consumosCobrados > 0
+              ? [
+                  { label: "Consumos cobrados", value: fmt(income.consumosCobrados), tone: "success" as const },
+                  { label: "Total ingresado", value: fmt(income.totalIngresado), tone: "success" as const },
+                ]
+              : []),
           ].map(({ label, value, tone }) => (
-            <div key={label} className="rounded-lg border border-border bg-card px-4 py-2 text-sm min-w-[120px]">
+            <div
+              key={label}
+              role="group"
+              aria-label={`${label} ${value}`}
+              className="rounded-lg border border-border bg-card px-4 py-2 text-sm min-w-[120px]"
+            >
               <p className="text-muted-foreground text-xs">{label}</p>
               <p className={cn("font-semibold text-base", moneyToneClass(tone))}>{value}</p>
             </div>
