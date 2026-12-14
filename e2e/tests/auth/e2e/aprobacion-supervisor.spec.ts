@@ -32,7 +32,7 @@ test.describe("Aprobación por supervisor", () => {
 
       await test.step("When the supervisor sets a first approval code in Mi cuenta", async () => {
         await guest.loginPage.open();
-        await guest.loginPage.login(supervisor.email, supervisor.password);
+        await guest.loginPage.loginFirstTime(supervisor.email, supervisor.password, generateUsuario().password);
         await guest.cuentaPage.open();
         // No code yet: nothing older to prove, so no "Código actual" field.
         await expect(guest.cuentaPage.currentCodeInput).toHaveCount(0);

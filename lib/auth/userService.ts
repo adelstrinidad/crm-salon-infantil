@@ -18,6 +18,7 @@ export type AuthUser = {
   passwordHash: string;
   role: UserRole;
   active: boolean;
+  mustChangePassword: boolean;
 };
 
 // Display name for the account created from .env, editable later in /usuarios.
@@ -40,8 +41,10 @@ export async function ensureAdminUser(): Promise<AuthUser | null> {
   const passwordHash = process.env.ADMIN_PASSWORD_HASH;
   if (!email || !passwordHash) return null;
 
+  // The bootstrap password lives in a deploy config someone else may read,
+  // so the owner must replace it on first login.
   return prisma.user.create({
-    data: { email, passwordHash, name: BOOTSTRAP_ADMIN_NAME, role: "ADMIN" },
+    data: { email, passwordHash, name: BOOTSTRAP_ADMIN_NAME, role: "ADMIN", mustChangePassword: true },
   });
 }
 
@@ -129,10 +132,19 @@ export async function setUserEmail(userId: string, email: string): Promise<AuthU
 
 // Rotate the password and invalidate every outstanding reset link for that
 // user — a completed reset (by any route) must not leave a second live link.
-export async function setUserPassword(userId: string, newPassword: string): Promise<void> {
+// `chosenByOwner` is false when an admin sets someone else's password: that
+// user must then pick their own on next login (mustChangePassword).
+export async function setUserPassword(
+  userId: string,
+  newPassword: string,
+  { chosenByOwner = true }: { chosenByOwner?: boolean } = {}
+): Promise<void> {
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: !chosenByOwner },
+    }),
     prisma.passwordResetToken.deleteMany({ where: { userId, purpose: "password" } }),
   ]);
 }

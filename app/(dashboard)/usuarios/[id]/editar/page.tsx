@@ -40,7 +40,8 @@ export default async function EditarUsuarioPage({ params }: Props) {
         <div className="space-y-1">
           <SectionTitle>Restablecer contraseña</SectionTitle>
           <p className="text-sm text-muted-foreground">
-            Para cuando {user.name} olvidó la suya. Elegí una nueva y pasásela en persona.
+            Para cuando {user.name} olvidó la suya. Elegí una temporal y pasásela en persona: al
+            entrar va a tener que cambiarla por una propia.
           </p>
         </div>
         <SetUserPasswordForm onSubmit={handleSetPassword} />

@@ -21,6 +21,7 @@ export const ROUTE_ACCESS: Readonly<Record<string, readonly UserRole[]>> = {
   "/eventos/[id]/presupuesto": ADMIN_AND_SUPERVISOR,
   "/insumos": ALL,
   "/cuenta": ALL,
+  "/cambiar-password": ALL, // first login after an admin set the password
   "/clientes": ADMIN_AND_SUPERVISOR,
   // The supervisor reads the catalog (to know what exists) but its create and
   // edit screens move prices and costs — the owner's.

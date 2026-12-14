@@ -49,7 +49,7 @@ vi.mock("@/lib/auth/session", async (importOriginal) => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 function signIn(user: { id: string; email: string; name: string; role: UserRole }) {
-  session.user = { id: user.id, email: user.email, name: user.name, role: user.role };
+  session.user = { id: user.id, email: user.email, name: user.name, role: user.role, mustChangePassword: false };
 }
 
 let ana: Awaited<ReturnType<typeof makeUser>>;

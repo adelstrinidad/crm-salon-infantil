@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth/password";
 import { EmailTakenError, setUserEmail, setUserPassword } from "@/lib/auth/userService";
 import { checkUserChange } from "./guards";
+import { parseUserSort } from "./listFilters";
+import type { UserRole } from "@/lib/auth/roles";
+import type { Prisma } from "@/app/generated/prisma/client";
 import type { CreateUserValues, UpdateUserValues } from "./schema";
 
 // Never hand the password hash to callers that render lists or forms.
@@ -16,7 +19,7 @@ const publicFields = {
   createdAt: true,
 } as const;
 
-export type UserSummary = Awaited<ReturnType<typeof listUsers>>[number];
+export type UserSummary = Awaited<ReturnType<typeof listUsersFiltered>>["rows"][number];
 
 export class UserChangeRefusedError extends Error {
   constructor(message: string) {
@@ -25,12 +28,34 @@ export class UserChangeRefusedError extends Error {
   }
 }
 
-// Active users first, then by name — the people working today are on top.
-export function listUsers() {
-  return prisma.user.findMany({
-    select: publicFields,
-    orderBy: [{ active: "desc" }, { name: "asc" }],
-  });
+// The /usuarios list. Active users come first whatever the sort — the people
+// working today are on top — then the chosen order.
+export async function listUsersFiltered(opts: {
+  q?: string; // name or email
+  role?: UserRole;
+  active?: boolean;
+  sort?: string;
+  skip: number;
+  take: number;
+}) {
+  const where: Prisma.UserWhereInput = {
+    ...(opts.q ? { OR: [{ name: { contains: opts.q } }, { email: { contains: opts.q } }] } : {}),
+    ...(opts.role ? { role: opts.role } : {}),
+    ...(opts.active !== undefined ? { active: opts.active } : {}),
+  };
+  const { field, dir } = parseUserSort(opts.sort);
+
+  const [rows, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      select: publicFields,
+      orderBy: [{ active: "desc" }, { [field]: dir }],
+      skip: opts.skip,
+      take: opts.take,
+    }),
+    prisma.user.count({ where }),
+  ]);
+  return { rows, total };
 }
 
 export function getUser(id: string) {
@@ -47,6 +72,8 @@ export async function createUser(data: CreateUserValues) {
       email: data.email,
       role: data.role,
       passwordHash: await hashPassword(data.password),
+      // The admin chose it — the new user replaces it on first login.
+      mustChangePassword: true,
     },
     select: publicFields,
   });
@@ -83,5 +110,5 @@ export async function updateUser(actorId: string, id: string, data: UpdateUserVa
 export async function adminSetUserPassword(id: string, password: string): Promise<void> {
   const target = await prisma.user.findUnique({ where: { id }, select: { id: true } });
   if (!target) throw new UserChangeRefusedError("El usuario no existe.");
-  await setUserPassword(id, password);
+  await setUserPassword(id, password, { chosenByOwner: false });
 }

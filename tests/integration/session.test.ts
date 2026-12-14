@@ -14,7 +14,11 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const { getCurrentUser, requireRole, requireSession } = await import("@/lib/auth/session");
+const { getCurrentUser, requireRole, requireSession, requireSessionForPasswordChange } = await import(
+  "@/lib/auth/session"
+);
+const { chooseOwnPasswordAction } = await import("@/lib/auth/actions");
+const { verifyCredentials } = await import("@/lib/auth/userService");
 
 async function makeUser(role: UserRole, overrides: { active?: boolean } = {}) {
   return prisma.user.create({
@@ -54,7 +58,13 @@ describe("getCurrentUser", () => {
 
     const current = await getCurrentUser();
 
-    expect(current).toEqual({ id: user.id, email: user.email, name: user.name, role: "SUPERVISOR" });
+    expect(current).toEqual({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: "SUPERVISOR",
+      mustChangePassword: false,
+    });
   });
 
   it("returns null with no cookie", async () => {
@@ -109,5 +119,54 @@ describe("requireSession / requireRole", () => {
     await prisma.user.update({ where: { id: user.id }, data: { role: "SUPERVISOR" } });
 
     expect(await digestOf(requireRole("ADMIN"))).toMatch(/404/);
+  });
+});
+
+describe("mustChangePassword (an admin chose the password)", () => {
+  it("sends the user to /cambiar-password from every guarded page or action", async () => {
+    const user = await makeUser("PERSONAL");
+    await prisma.user.update({ where: { id: user.id }, data: { mustChangePassword: true } });
+    await logInAs(user);
+
+    expect(await digestOf(requireSession())).toMatch(/^NEXT_REDIRECT;.*\/cambiar-password/);
+    expect(await digestOf(requireRole("PERSONAL"))).toMatch(/\/cambiar-password/);
+  });
+
+  it("lets them through to the screen where they choose it", async () => {
+    const user = await makeUser("PERSONAL");
+    await prisma.user.update({ where: { id: user.id }, data: { mustChangePassword: true } });
+    await logInAs(user);
+
+    expect((await requireSessionForPasswordChange()).id).toBe(user.id);
+  });
+});
+
+describe("chooseOwnPasswordAction", () => {
+  async function userWithTemporaryPassword() {
+    const user = await makeUser("PERSONAL"); // password "claveSegura1", set by an admin
+    await prisma.user.update({ where: { id: user.id }, data: { mustChangePassword: true } });
+    await logInAs(user);
+    return user;
+  }
+
+  it("sets the new password, clears the flag and goes to the dashboard", async () => {
+    const user = await userWithTemporaryPassword();
+
+    const digest = await digestOf(chooseOwnPasswordAction({ password: "miClavePropia1", confirmPassword: "miClavePropia1" }));
+
+    expect(digest).toMatch(/^NEXT_REDIRECT;.*\/eventos/);
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(saved.mustChangePassword).toBe(false);
+    expect(await verifyCredentials(user.email, "miClavePropia1")).not.toBeNull();
+    expect(await verifyCredentials(user.email, "claveSegura1")).toBeNull();
+  });
+
+  it("refuses keeping the temporary password", async () => {
+    const user = await userWithTemporaryPassword();
+
+    expect(
+      await chooseOwnPasswordAction({ password: "claveSegura1", confirmPassword: "claveSegura1" })
+    ).toMatchObject({ ok: false });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mustChangePassword).toBe(true);
   });
 });

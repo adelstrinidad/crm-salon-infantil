@@ -31,13 +31,14 @@ test.describe("Usuarios", () => {
       await test.step("Given the admin creates a PERSONAL user", async () => {
         await usuarioFormPage.openNew();
         await usuarioFormPage.create(user);
+        await usuariosListPage.open(user.email);
         await expect(usuariosListPage.rowFor(user.email)).toContainText(RoleLabel.PERSONAL);
         await expect(usuariosListPage.rowFor(user.email)).toContainText("Activo");
       });
 
       await test.step("When that user logs in", async () => {
         await guest.loginPage.open();
-        await guest.loginPage.login(user.email, user.password);
+        await guest.loginPage.loginFirstTime(user.email, user.password, generateUsuario().password);
       });
 
       await test.step("Then the nav has no Usuarios link and the page answers 404", async () => {
@@ -59,9 +60,11 @@ test.describe("Usuarios", () => {
     });
 
     await test.step("When the admin deactivates them", async () => {
+      await usuariosListPage.open(user.email);
       await usuariosListPage.editLinkFor(user.name).click();
       await usuarioFormPage.activeCheckbox.uncheck();
-      await usuarioFormPage.saveButton.click();
+      await usuarioFormPage.save();
+      await usuariosListPage.open(user.email);
       await expect(usuariosListPage.rowFor(user.email)).toContainText("Inactivo");
     });
 
@@ -84,13 +87,15 @@ test.describe("Usuarios", () => {
         await usuarioFormPage.openNew();
         await usuarioFormPage.create(user);
         await guest.loginPage.open();
-        await guest.loginPage.login(user.email, user.password);
+        await guest.loginPage.loginFirstTime(user.email, user.password, generateUsuario().password);
       });
 
       await test.step("When the admin deactivates them", async () => {
+        await usuariosListPage.open(user.email);
         await usuariosListPage.editLinkFor(user.name).click();
         await usuarioFormPage.activeCheckbox.uncheck();
-        await usuarioFormPage.saveButton.click();
+        await usuarioFormPage.save();
+        await usuariosListPage.open(user.email);
         await expect(usuariosListPage.rowFor(user.email)).toContainText("Inactivo");
       });
 
@@ -114,6 +119,7 @@ test.describe("Usuarios", () => {
     });
 
     await test.step("When the admin resets their password", async () => {
+      await usuariosListPage.open(user.email);
       await usuariosListPage.editLinkFor(user.name).click();
       await usuarioFormPage.resetPassword(newPassword);
       await expect(usuarioFormPage.passwordUpdatedMessage).toBeVisible();
@@ -121,8 +127,60 @@ test.describe("Usuarios", () => {
 
     await test.step("Then the user logs in with the new password", async () => {
       await guest.loginPage.open();
-      await guest.loginPage.login(user.email, newPassword);
+      await guest.loginPage.loginFirstTime(user.email, newPassword, generateUsuario().password);
       await expect(guest.page.getByRole("link", { name: NavLabel.EVENTOS }).first()).toBeVisible();
+    });
+  });
+
+  test(
+    "a new user must replace the admin's temporary password on first login",
+    { tag: "@e2e" },
+    async ({ usuarioFormPage, guest }) => {
+      const user = generateUsuario();
+      const own = generateUsuario().password;
+
+      await test.step("Given the admin creates a user with a temporary password", async () => {
+        await usuarioFormPage.openNew();
+        await usuarioFormPage.create(user);
+      });
+
+      await test.step("When the user logs in with it", async () => {
+        await guest.loginPage.open();
+        await guest.loginPage.loginWithTemporaryPassword(user.email, user.password);
+      });
+
+      await test.step("Then they must choose their own, and can't keep the temporary one", async () => {
+        await expect(guest.loginPage.choosePasswordHeading).toBeVisible();
+        await guest.loginPage.chooseOwnPassword(user.password);
+        await expect(guest.loginPage.reusedPasswordError).toBeVisible();
+      });
+
+      await test.step("And with their own password they reach the dashboard", async () => {
+        await guest.loginPage.chooseOwnPassword(own);
+        await guest.page.waitForURL(`**${Routes.EVENTOS}`);
+      });
+    },
+  );
+
+  test("filters the roster by name or email", { tag: "@regression" }, async ({ usuarioFormPage, usuariosListPage }) => {
+    const user = generateUsuario();
+
+    await test.step("Given a user exists", async () => {
+      await usuarioFormPage.openNew();
+      await usuarioFormPage.create(user);
+    });
+
+    await test.step("When searching by their email", async () => {
+      await usuariosListPage.open(user.email);
+    });
+
+    await test.step("Then only that user is listed", async () => {
+      await expect(usuariosListPage.rowFor(user.email)).toBeVisible();
+    });
+
+    await test.step("And a search with no match says so", async () => {
+      await usuariosListPage.open(`${user.email}-no-existe`);
+      await expect(usuariosListPage.emptyResults).toBeVisible();
     });
   });
 
@@ -151,7 +209,7 @@ test.describe("Usuarios", () => {
 
   test("the admin cannot demote themselves", { tag: "@regression" }, async ({ usuarioFormPage, usuariosListPage }) => {
     await test.step("Given the admin edits their own account", async () => {
-      await usuariosListPage.open();
+      await usuariosListPage.open(AdminCredentials.email);
       await usuariosListPage.rowFor(AdminCredentials.email).getByRole("link", { name: /^Editar/ }).click();
     });
 

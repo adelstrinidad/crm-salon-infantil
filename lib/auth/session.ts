@@ -53,7 +53,11 @@ export type CurrentUser = {
   email: string;
   name: string;
   role: UserRole;
+  // Someone else set this user's password; see requireSession.
+  mustChangePassword: boolean;
 };
+
+export const CHOOSE_PASSWORD_PATH = "/cambiar-password";
 
 // The logged-in user as the DB sees them NOW. Returns null when there is no
 // valid session, or when the user was deleted or deactivated after logging in
@@ -64,16 +68,32 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!session) return null;
   const user = await prisma.user.findUnique({
     where: { id: session.sub },
-    select: { id: true, email: true, name: true, role: true, active: true },
+    select: { id: true, email: true, name: true, role: true, active: true, mustChangePassword: true },
   });
   if (!user || !user.active) return null;
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    mustChangePassword: user.mustChangePassword,
+  };
 }
 
 // Guard for pages and Server Actions: the proxy gates page navigation, but a
 // Server Action POST must also verify the session (defense in depth).
 // Redirects to /login when there is no active user.
+// A user whose password was chosen by someone else (mustChangePassword) is
+// sent to pick their own before anything else — pages and actions alike.
 export async function requireSession(): Promise<CurrentUser> {
+  const user = await requireSessionForPasswordChange();
+  if (user.mustChangePassword) redirect(CHOOSE_PASSWORD_PATH);
+  return user;
+}
+
+// The one guard that lets a mustChangePassword user through: the screen and
+// action where they choose their own password.
+export async function requireSessionForPasswordChange(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   return user;

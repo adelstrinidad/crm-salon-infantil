@@ -539,6 +539,10 @@ model User {
   // Soft delete: an inactive user cannot log in and any live session is
   // rejected on the next server check. The row stays for audit references.
   active       Boolean  @default(true)
+  // Set when someone else chose this password (an admin creating the account
+  // or resetting it, or the .env bootstrap). Until the user picks their own,
+  // every screen sends them to /cambiar-password.
+  mustChangePassword Boolean @default(false)
   // Personal approval code (scrypt "salt:hash", same scheme as the password)
   // that authorizes voids and payment reversals. Only ADMIN and SUPERVISOR
   // may hold one; a stale code left on a demoted user is ignored at

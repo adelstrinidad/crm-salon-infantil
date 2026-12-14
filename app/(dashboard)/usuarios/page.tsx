@@ -1,11 +1,24 @@
 import Link from "next/link";
-import { Plus, ShieldCheck } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Plus, ShieldCheck, Search } from "lucide-react";
+import { buttonVariants, Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { SelectFilter } from "@/components/ui/select-filter";
+import { SortSelect } from "@/components/ui/sort-select";
+import { Pager } from "@/components/ui/pager";
+import { parsePage, buildPaginated } from "@/lib/pagination";
+import {
+  USER_SORT_OPTIONS,
+  DEFAULT_USER_SORT,
+  USER_STATUS_OPTIONS,
+  parseUserFilters,
+} from "@/lib/users/listFilters";
+import { USER_ROLES } from "@/lib/auth/roles";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireRole } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/roles";
-import { listUsers, type UserSummary } from "@/lib/users/usersService";
+import { listUsersFiltered, type UserSummary } from "@/lib/users/usersService";
 import { cn } from "@/lib/utils";
 
 function ActiveBadge({ active }: { active: boolean }) {
@@ -32,10 +45,26 @@ function EditLink({ user }: { user: UserSummary }) {
   );
 }
 
-// Few rows (one venue's staff), so no filters or pagination.
-export default async function UsuariosPage() {
+type Props = {
+  searchParams: Promise<{ page?: string; q?: string; rol?: string; estado?: string; sort?: string }>;
+};
+
+export default async function UsuariosPage({ searchParams }: Props) {
   const actor = await requireRole("ADMIN");
-  const users = await listUsers();
+  const params = await searchParams;
+  const pageParams = parsePage(params.page, 15);
+  const sort = params.sort || DEFAULT_USER_SORT;
+
+  const { rows, total } = await listUsersFiltered({
+    q: params.q || undefined,
+    ...parseUserFilters(params),
+    sort,
+    skip: pageParams.skip,
+    take: pageParams.take,
+  });
+  const { rows: users, page, pageCount } = buildPaginated(rows, total, pageParams);
+  const filterQuery = { q: params.q, rol: params.rol, estado: params.estado, sort: params.sort };
+  const hasFilters = Boolean(params.q || params.rol || params.estado);
 
   const newUserLink = (
     <Link href="/usuarios/nuevo" className={cn(buttonVariants())}>
@@ -48,12 +77,69 @@ export default async function UsuariosPage() {
     <div className="space-y-6">
       <PageHeader title="Usuarios" action={newUserLink} />
 
+      {/* Filters + sort */}
+      <Card className="p-4">
+        <form method="GET" className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1 w-full sm:w-56">
+            <label htmlFor="usuarios-q" className="text-sm font-medium">Buscar</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="usuarios-q"
+                name="q"
+                defaultValue={params.q ?? ""}
+                placeholder="Nombre o email…"
+                className="pl-9"
+              />
+            </div>
+          </div>
+          <div className="space-y-1 w-full sm:w-44">
+            <label className="text-sm font-medium">Rol</label>
+            <SelectFilter
+              name="rol"
+              defaultValue={params.rol ?? ""}
+              allLabel="Todos"
+              options={USER_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+            />
+          </div>
+          <div className="space-y-1 w-full sm:w-40">
+            <label className="text-sm font-medium">Estado</label>
+            <SelectFilter
+              name="estado"
+              defaultValue={params.estado ?? ""}
+              allLabel="Todos"
+              options={[...USER_STATUS_OPTIONS]}
+            />
+          </div>
+          <div className="space-y-1 w-full sm:w-52">
+            <label className="text-sm font-medium">Ordenar por</label>
+            <SortSelect name="sort" defaultValue={sort} options={USER_SORT_OPTIONS} />
+          </div>
+          <Button type="submit">Filtrar</Button>
+          <Link href="/usuarios" className={cn(buttonVariants({ variant: "outline" }))}>
+            Limpiar
+          </Link>
+        </form>
+      </Card>
+
       {users.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
-          title="Todavía no hay usuarios"
-          description="Creá una cuenta para cada persona que use el sistema, con el rol que le corresponde."
-          action={newUserLink}
+          title={hasFilters ? "Sin resultados" : "Todavía no hay usuarios"}
+          description={
+            hasFilters
+              ? "Ningún usuario coincide con los filtros. Probá ajustarlos o limpiarlos."
+              : "Creá una cuenta para cada persona que use el sistema, con el rol que le corresponde."
+          }
+          action={
+            hasFilters ? (
+              <Link href="/usuarios" className={cn(buttonVariants({ variant: "outline" }))}>
+                Limpiar filtros
+              </Link>
+            ) : (
+              newUserLink
+            )
+          }
         />
       ) : (
         <>
@@ -118,6 +204,10 @@ export default async function UsuariosPage() {
             ))}
           </ul>
         </>
+      )}
+
+      {total > 0 && (
+        <Pager page={page} pageCount={pageCount} total={total} basePath="/usuarios" query={filterQuery} />
       )}
     </div>
   );
