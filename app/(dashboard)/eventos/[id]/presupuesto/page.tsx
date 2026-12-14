@@ -3,6 +3,7 @@ import { getEventWithAll } from "@/lib/events/eventProviderLines";
 import { getMovementsByEvent } from "@/lib/finanzas/finanzasService";
 import { getClient } from "@/lib/clients/clientService";
 import { computeEventFinancials } from "@/lib/events/financials";
+import { summarizeEventIncome } from "@/lib/events/eventIncome";
 import { formatMoney } from "@/lib/money";
 import { PrintButton } from "./PrintButton";
 import { Money } from "@/components/ui/money";
@@ -31,10 +32,7 @@ export default async function PresupuestoPage({ params }: Props) {
   const totalPrice = event.totalPrice > 0 ? event.totalPrice : subtotal;
   // Excludes consumption-bill payments (kind "consumo") — the presupuesto
   // settles the event price only; consumos have their own report.
-  const cobrado = movements
-    .filter((m) => m.type === "INGRESO" && m.kind !== "consumo")
-    .reduce((s, m) => s + m.amount, 0);
-  const saldo = totalPrice - cobrado;
+  const { cobrado, saldo } = summarizeEventIncome(movements, totalPrice);
 
   return (
     <>

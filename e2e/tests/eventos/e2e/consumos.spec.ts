@@ -88,10 +88,16 @@ test.describe("Eventos — consumos por mesa", () => {
         await expect(eventoDetailPage.resultadoEventoHeading).toBeVisible();
         await expect(eventoDetailPage.text("Consumos cobrados")).toBeVisible();
         await expect(eventoDetailPage.text("Resultado total")).toBeVisible();
+        // The Movimientos card shows that income apart from the event's own
+        // cobros, so it never looks like a lost payment.
+        await expect(eventoDetailPage.movimientosStat("Cobrado del evento")).toContainText(money(0));
+        await expect(eventoDetailPage.movimientosStat("Consumos cobrados")).toContainText(money(total));
+        await expect(eventoDetailPage.movimientosStat("Total ingresado")).toContainText(money(total));
         // The full movement table now lives behind "Ver detalle" (opens an
         // inert-background modal, so assert it last).
         await eventoDetailPage.openMovimientosDetalle();
         await expect(eventoDetailPage.movementCell(/Consumos —/)).toBeVisible();
+        await expect(eventoDetailPage.movementCell(/^Consumos$/)).toBeVisible();
       });
 
       await test.step("Then the stock ledger shows both per-table deductions", async () => {

@@ -122,7 +122,23 @@ export class EventoDetailPage {
    * @returns {Locator}
    */
   consumosStat(label: string): Locator {
-    return this.page.getByRole("group", { name: new RegExp(`^${label} `) });
+    return this.statBox(label);
+  }
+
+  /**
+   * A Movimientos summary stat by its label ("Cobrado del evento", "Saldo",
+   * "Consumos cobrados", "Total ingresado") — accessible name "<label> <money>".
+   * @param {string} label - Exact stat label.
+   * @returns {Locator}
+   */
+  movimientosStat(label: string): Locator {
+    return this.statBox(label);
+  }
+
+  // The label must be followed by the amount, so "Cobrado" never matches
+  // "Cobrado del evento".
+  private statBox(label: string): Locator {
+    return this.page.getByRole("group", { name: new RegExp(`^${escapeRegExp(label)} \\$`) });
   }
 
   // ── Inline payment (prestadores / personal pending rows) ───────────────────
