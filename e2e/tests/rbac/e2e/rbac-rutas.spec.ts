@@ -1,27 +1,18 @@
 import { test, expect } from "../../../fixtures/pom/test-options";
 import { Routes } from "../../../enums/app/routes";
-import { Messages, RoleLabel } from "../../../enums/app/messages";
-import { generateUsuario } from "../../../test-data/factories/usuarios/usuario.factory";
+import { Messages } from "../../../enums/app/messages";
 import { ROUTE_ACCESS_BY_ROLE } from "../../../test-data/static/rbac/route-access";
 
 // RBAC phase 1: each role reaches only its screens (docs/rbac-plan.md §4). The
-// admin (stored session) creates the user; the `guest` fixture is the separate
-// browser where that user logs in. Nav links are matched `exact` because the
+// SUPERVISOR and PERSONAL sessions come from auth.setup.ts (asSupervisor /
+// asPersonal fixtures). Nav links are matched `exact` because the
 // accessible-name match is a substring by default ("Personal" ⊂ "Pago personal").
 test.describe("RBAC — acceso por rutas", () => {
-  test("PERSONAL sees only its nav items and gets 404 elsewhere", { tag: "@e2e" }, async ({ usuarioFormPage, usuariosListPage, guest }) => {
-    const user = generateUsuario({ role: RoleLabel.PERSONAL });
+  test("PERSONAL sees only its nav items and gets 404 elsewhere", { tag: "@e2e" }, async ({ asPersonal: guest }) => {
     const expected = ROUTE_ACCESS_BY_ROLE.personal;
 
-    await test.step("Given the admin creates a PERSONAL user", async () => {
-      await usuarioFormPage.openNew();
-      await usuarioFormPage.create(user);
-      await expect(usuariosListPage.rowFor(user.email)).toContainText(RoleLabel.PERSONAL);
-    });
-
-    await test.step("When that user logs in", async () => {
-      await guest.loginPage.open();
-      await guest.loginPage.login(user.email, user.password);
+    await test.step("Given a PERSONAL user on the dashboard", async () => {
+      await guest.page.goto(Routes.EVENTOS);
     });
 
     await test.step("Then the nav lists only the PERSONAL screens", async () => {
@@ -42,19 +33,11 @@ test.describe("RBAC — acceso por rutas", () => {
     });
   });
 
-  test("SUPERVISOR reaches Clientes but not Finanzas nor Pagos", { tag: "@e2e" }, async ({ usuarioFormPage, usuariosListPage, guest }) => {
-    const user = generateUsuario({ role: RoleLabel.SUPERVISOR });
+  test("SUPERVISOR reaches Clientes but not Finanzas nor Pagos", { tag: "@e2e" }, async ({ asSupervisor: guest }) => {
     const expected = ROUTE_ACCESS_BY_ROLE.supervisor;
 
-    await test.step("Given the admin creates a SUPERVISOR user", async () => {
-      await usuarioFormPage.openNew();
-      await usuarioFormPage.create(user);
-      await expect(usuariosListPage.rowFor(user.email)).toContainText(RoleLabel.SUPERVISOR);
-    });
-
-    await test.step("When that user logs in", async () => {
-      await guest.loginPage.open();
-      await guest.loginPage.login(user.email, user.password);
+    await test.step("Given a SUPERVISOR user on the dashboard", async () => {
+      await guest.page.goto(Routes.EVENTOS);
     });
 
     await test.step("Then the nav lists only the SUPERVISOR screens", async () => {

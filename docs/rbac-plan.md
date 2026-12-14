@@ -1,6 +1,6 @@
 # Plan: control de acceso por roles (RBAC)
 
-**Estado**: F0, F1, F2 y F3 implementadas; F4, F5 y F6 pendientes
+**Estado**: F0, F1, F2, F3 y F6 implementadas; F4 y F5 pendientes
 **Alcance**: 44 pantallas, 57 server actions
 **Fecha**: 2026-09-17
 
@@ -307,7 +307,7 @@ Propuesta: agregar `actorUserId` + `approvedByUserId` a esas tres tablas, y un `
 | **F3** ✅ | Código por usuario, `Event.supervisorId`, diálogo usuario+código, rate limit por usuario | `lib/auth/managerCode*`, `components/ui/confirm-dialog.tsx`, consumos y pagos | Sí |
 | **F4** | Cancelar evento (motivo + auditoría), borrar evento/catálogo/cliente, editar/borrar movimiento | eventos, clientes, catálogo, finanzas | Después de F2 y F3 |
 | **F5** | `actorUserId`/`approvedByUserId` en las 3 tablas de auditoría, `AuditLog`, pantalla de consulta | auditoría transversal | Última |
-| **F6** | 3 `storageState` (admin/supervisor/personal), fixtures por rol, specs de negativa | `e2e/` completo | Sí, desde el día 2 |
+| **F6** ✅ | 3 `storageState` (admin/supervisor/personal), fixtures por rol, specs de negativa | `e2e/` completo | Sí, desde el día 2 |
 
 ### Cómo repartirlo sin pisarse
 
