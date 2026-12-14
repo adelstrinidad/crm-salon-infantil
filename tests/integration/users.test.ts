@@ -14,7 +14,7 @@ import { setApprovalCode, CODE_RESET_INVALID_ERROR } from "@/lib/auth/approval";
 import { createResetToken, checkResetToken } from "@/lib/auth/resetTokens";
 import { __resetAll } from "@/lib/auth/rateLimit";
 import {
-  listUsers,
+  listUsersFiltered,
   getUser,
   createUser,
   updateUser,
@@ -84,17 +84,40 @@ describe("createUser", () => {
   });
 });
 
-describe("listUsers", () => {
+describe("listUsersFiltered", () => {
+  const page = { skip: 0, take: 15 };
+
   it("lists active users first, then by name, without hashes", async () => {
     await newUser({ name: "Zoe" });
     const inactive = await newUser({ name: "Ana" });
     await prisma.user.update({ where: { id: inactive.id }, data: { active: false } });
     await newUser({ name: "Bruno" });
 
-    const users = await listUsers();
+    const { rows, total } = await listUsersFiltered(page);
 
-    expect(users.map((u) => u.name)).toEqual(["Bruno", "Zoe", "Ana"]);
-    expect(users[0]).not.toHaveProperty("passwordHash");
+    expect(total).toBe(3);
+    expect(rows.map((u) => u.name)).toEqual(["Bruno", "Zoe", "Ana"]);
+    expect(rows[0]).not.toHaveProperty("passwordHash");
+  });
+
+  it("filters by name or email, role and status", async () => {
+    await newUser({ name: "Ana Torres", email: "ana@salon.local", role: "SUPERVISOR" });
+    const bruno = await newUser({ name: "Bruno", email: "bruno@salon.local", role: "PERSONAL" });
+    await prisma.user.update({ where: { id: bruno.id }, data: { active: false } });
+
+    expect((await listUsersFiltered({ ...page, q: "torres" })).rows.map((u) => u.name)).toEqual(["Ana Torres"]);
+    expect((await listUsersFiltered({ ...page, q: "bruno@" })).total).toBe(1);
+    expect((await listUsersFiltered({ ...page, role: "SUPERVISOR" })).rows.map((u) => u.name)).toEqual(["Ana Torres"]);
+    expect((await listUsersFiltered({ ...page, active: false })).rows.map((u) => u.name)).toEqual(["Bruno"]);
+  });
+
+  it("paginates and keeps the total", async () => {
+    for (const name of ["A", "B", "C"]) await newUser({ name });
+
+    const second = await listUsersFiltered({ skip: 2, take: 2 });
+
+    expect(second.total).toBe(3);
+    expect(second.rows.map((u) => u.name)).toEqual(["C"]);
   });
 });
 

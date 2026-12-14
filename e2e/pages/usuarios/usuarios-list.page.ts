@@ -27,11 +27,21 @@ export class UsuariosListPage {
     return this.page.getByRole("link", { name: `Editar ${name}` }).first();
   }
 
+  get searchInput(): Locator {
+    return this.page.getByRole("textbox", { name: "Buscar" });
+  }
+  get emptyResults(): Locator {
+    return this.page.getByText("Sin resultados");
+  }
+
   /**
-   * Open the roster.
+   * Open the roster, optionally filtered by name/email so one user lands on
+   * page 1 (the list is paginated and the dev DB keeps every run's users).
+   * @param {string} [search] - Name or email filter applied via the `q` param.
    * @returns {Promise<void>}
    */
-  async open(): Promise<void> {
-    await this.page.goto(Routes.USUARIOS);
+  async open(search?: string): Promise<void> {
+    const url = search ? `${Routes.USUARIOS}?q=${encodeURIComponent(search)}` : Routes.USUARIOS;
+    await this.page.goto(url);
   }
 }

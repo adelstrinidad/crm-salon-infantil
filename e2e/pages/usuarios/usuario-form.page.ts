@@ -81,6 +81,15 @@ export class UsuarioFormPage {
   }
 
   /**
+   * Save the edit form and wait until the save redirected back to the roster.
+   * @returns {Promise<void>}
+   */
+  async save(): Promise<void> {
+    await this.saveButton.click();
+    await this.page.waitForURL(`**${Routes.USUARIOS}`);
+  }
+
+  /**
    * Set a new password for the user being edited.
    * @param {string} password - New password (also typed as confirmation).
    * @returns {Promise<void>}

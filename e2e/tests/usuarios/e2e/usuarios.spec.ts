@@ -31,6 +31,7 @@ test.describe("Usuarios", () => {
       await test.step("Given the admin creates a PERSONAL user", async () => {
         await usuarioFormPage.openNew();
         await usuarioFormPage.create(user);
+        await usuariosListPage.open(user.email);
         await expect(usuariosListPage.rowFor(user.email)).toContainText(RoleLabel.PERSONAL);
         await expect(usuariosListPage.rowFor(user.email)).toContainText("Activo");
       });
@@ -59,9 +60,11 @@ test.describe("Usuarios", () => {
     });
 
     await test.step("When the admin deactivates them", async () => {
+      await usuariosListPage.open(user.email);
       await usuariosListPage.editLinkFor(user.name).click();
       await usuarioFormPage.activeCheckbox.uncheck();
-      await usuarioFormPage.saveButton.click();
+      await usuarioFormPage.save();
+      await usuariosListPage.open(user.email);
       await expect(usuariosListPage.rowFor(user.email)).toContainText("Inactivo");
     });
 
@@ -88,9 +91,11 @@ test.describe("Usuarios", () => {
       });
 
       await test.step("When the admin deactivates them", async () => {
+        await usuariosListPage.open(user.email);
         await usuariosListPage.editLinkFor(user.name).click();
         await usuarioFormPage.activeCheckbox.uncheck();
-        await usuarioFormPage.saveButton.click();
+        await usuarioFormPage.save();
+        await usuariosListPage.open(user.email);
         await expect(usuariosListPage.rowFor(user.email)).toContainText("Inactivo");
       });
 
@@ -114,6 +119,7 @@ test.describe("Usuarios", () => {
     });
 
     await test.step("When the admin resets their password", async () => {
+      await usuariosListPage.open(user.email);
       await usuariosListPage.editLinkFor(user.name).click();
       await usuarioFormPage.resetPassword(newPassword);
       await expect(usuarioFormPage.passwordUpdatedMessage).toBeVisible();
@@ -156,6 +162,28 @@ test.describe("Usuarios", () => {
     },
   );
 
+  test("filters the roster by name or email", { tag: "@regression" }, async ({ usuarioFormPage, usuariosListPage }) => {
+    const user = generateUsuario();
+
+    await test.step("Given a user exists", async () => {
+      await usuarioFormPage.openNew();
+      await usuarioFormPage.create(user);
+    });
+
+    await test.step("When searching by their email", async () => {
+      await usuariosListPage.open(user.email);
+    });
+
+    await test.step("Then only that user is listed", async () => {
+      await expect(usuariosListPage.rowFor(user.email)).toBeVisible();
+    });
+
+    await test.step("And a search with no match says so", async () => {
+      await usuariosListPage.open(`${user.email}-no-existe`);
+      await expect(usuariosListPage.emptyResults).toBeVisible();
+    });
+  });
+
   test("refuses a duplicate email", { tag: "@regression" }, async ({ usuarioFormPage }) => {
     const user = generateUsuario();
 
@@ -181,7 +209,7 @@ test.describe("Usuarios", () => {
 
   test("the admin cannot demote themselves", { tag: "@regression" }, async ({ usuarioFormPage, usuariosListPage }) => {
     await test.step("Given the admin edits their own account", async () => {
-      await usuariosListPage.open();
+      await usuariosListPage.open(AdminCredentials.email);
       await usuariosListPage.rowFor(AdminCredentials.email).getByRole("link", { name: /^Editar/ }).click();
     });
 
