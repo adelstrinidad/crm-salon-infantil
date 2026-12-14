@@ -73,3 +73,8 @@ prisma/test.db-shm
 
 # Playwright auth sessions
 .auth/
+
+# e2e suite: its own database and Next build dir (scripts/e2e-prepare-db.ts)
+e2e.db
+e2e.db-*
+/.next-e2e/
