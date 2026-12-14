@@ -114,8 +114,8 @@ export function CreateUserForm({ onSubmit }: { onSubmit: (data: CreateUserInput)
       </div>
       <PasswordFields register={form.register} errors={errors} />
       <p className="text-xs text-muted-foreground">
-        Pasale la contraseña en persona; después la puede cambiar desde “¿Olvidaste tu
-        contraseña?” en el login.
+        Es una contraseña temporal: pasásela en persona. Al entrar por primera vez va a tener
+        que elegir una propia, así nadie más la conoce.
       </p>
       {serverError && <p className="text-sm text-destructive font-medium">{serverError}</p>}
       <FormActions isSubmitting={isSubmitting} submitLabel="Crear usuario" />

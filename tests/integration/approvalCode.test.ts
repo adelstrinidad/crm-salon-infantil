@@ -44,7 +44,7 @@ vi.mock("@/lib/mail/passwordReset", () => ({
 const { sendManagerCodeResetEmail } = await import("@/lib/mail/passwordReset");
 
 function signIn(user: { id: string; email: string; name: string; role: UserRole }) {
-  session.user = { id: user.id, email: user.email, name: user.name, role: user.role };
+  session.user = { id: user.id, email: user.email, name: user.name, role: user.role, mustChangePassword: false };
 }
 
 const ENV_CODE = "encargado-inicial";

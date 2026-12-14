@@ -37,7 +37,7 @@ test.describe("Usuarios", () => {
 
       await test.step("When that user logs in", async () => {
         await guest.loginPage.open();
-        await guest.loginPage.login(user.email, user.password);
+        await guest.loginPage.loginFirstTime(user.email, user.password, generateUsuario().password);
       });
 
       await test.step("Then the nav has no Usuarios link and the page answers 404", async () => {
@@ -84,7 +84,7 @@ test.describe("Usuarios", () => {
         await usuarioFormPage.openNew();
         await usuarioFormPage.create(user);
         await guest.loginPage.open();
-        await guest.loginPage.login(user.email, user.password);
+        await guest.loginPage.loginFirstTime(user.email, user.password, generateUsuario().password);
       });
 
       await test.step("When the admin deactivates them", async () => {
@@ -121,10 +121,40 @@ test.describe("Usuarios", () => {
 
     await test.step("Then the user logs in with the new password", async () => {
       await guest.loginPage.open();
-      await guest.loginPage.login(user.email, newPassword);
+      await guest.loginPage.loginFirstTime(user.email, newPassword, generateUsuario().password);
       await expect(guest.page.getByRole("link", { name: NavLabel.EVENTOS }).first()).toBeVisible();
     });
   });
+
+  test(
+    "a new user must replace the admin's temporary password on first login",
+    { tag: "@e2e" },
+    async ({ usuarioFormPage, guest }) => {
+      const user = generateUsuario();
+      const own = generateUsuario().password;
+
+      await test.step("Given the admin creates a user with a temporary password", async () => {
+        await usuarioFormPage.openNew();
+        await usuarioFormPage.create(user);
+      });
+
+      await test.step("When the user logs in with it", async () => {
+        await guest.loginPage.open();
+        await guest.loginPage.loginWithTemporaryPassword(user.email, user.password);
+      });
+
+      await test.step("Then they must choose their own, and can't keep the temporary one", async () => {
+        await expect(guest.loginPage.choosePasswordHeading).toBeVisible();
+        await guest.loginPage.chooseOwnPassword(user.password);
+        await expect(guest.loginPage.reusedPasswordError).toBeVisible();
+      });
+
+      await test.step("And with their own password they reach the dashboard", async () => {
+        await guest.loginPage.chooseOwnPassword(own);
+        await guest.page.waitForURL(`**${Routes.EVENTOS}`);
+      });
+    },
+  );
 
   test("refuses a duplicate email", { tag: "@regression" }, async ({ usuarioFormPage }) => {
     const user = generateUsuario();

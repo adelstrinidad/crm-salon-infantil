@@ -3,6 +3,7 @@
 export enum Routes {
   LOGIN = "/login",
   RECUPERAR = "/recuperar",
+  CAMBIAR_PASSWORD = "/cambiar-password",
   CUENTA = "/cuenta",
 
   CALENDARIO = "/calendario",

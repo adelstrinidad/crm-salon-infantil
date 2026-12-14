@@ -40,7 +40,7 @@ async function provisionRoleSession(
   const roleContext = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const loginPage = new LoginPage(await roleContext.newPage());
   await loginPage.open();
-  await loginPage.login(user.email, user.password);
+  await loginPage.loginFirstTime(user.email, user.password, generateUsuario().password);
   await roleContext.storageState({ path });
   await roleContext.close();
 }

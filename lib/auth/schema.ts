@@ -40,6 +40,12 @@ export const approvalCodeResetSchema = z
   })
   .refine(passwordsMatchCheck, passwordsMatch);
 
+// Choosing your own password after an admin set one for you (first login).
+export const chooseOwnPasswordSchema = z
+  .object({ password: passwordField, confirmPassword: z.string() })
+  .refine(passwordsMatchCheck, passwordsMatch);
+export type ChooseOwnPasswordInput = z.infer<typeof chooseOwnPasswordSchema>;
+
 // Reset through an emailed single-use link.
 export const tokenResetSchema = z
   .object({

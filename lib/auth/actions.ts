@@ -2,7 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { createSession, deleteSession, requireRole } from "./session";
+import {
+  createSession,
+  deleteSession,
+  requireRole,
+  requireSessionForPasswordChange,
+  CHOOSE_PASSWORD_PATH,
+} from "./session";
 import { checkRateLimit, recordFailure, reset } from "./rateLimit";
 import {
   APPROVER_ROLES,
@@ -15,6 +21,8 @@ import {
 import {
   approvalCodeResetSchema,
   tokenResetSchema,
+  chooseOwnPasswordSchema,
+  type ChooseOwnPasswordInput,
   requestResetSchema,
   changeApprovalCodeSchema,
   MAX_PASSWORD_LENGTH,
@@ -27,6 +35,7 @@ import {
   type ApprovalCodeTokenInput,
 } from "./schema";
 import { verifyCredentials, setUserPassword, findUserByEmail } from "./userService";
+import { verifyPassword } from "./password";
 import { createResetToken, consumeResetToken, RESET_PURPOSE } from "./resetTokens";
 import { sendPasswordResetEmail, sendManagerCodeResetEmail } from "@/lib/mail/passwordReset";
 
@@ -82,6 +91,21 @@ export async function loginAction(formData: FormData): Promise<{ error?: string 
 
   reset(key); // successful login clears the failure counter
   await createSession(user);
+  redirect(user.mustChangePassword ? CHOOSE_PASSWORD_PATH : "/eventos");
+}
+
+// First login after an admin chose the password: the user picks their own.
+// Reusing the temporary one is refused — the admin knows it.
+export async function chooseOwnPasswordAction(input: ChooseOwnPasswordInput): Promise<ResetResult> {
+  const user = await requireSessionForPasswordChange();
+  const parsed = chooseOwnPasswordSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+
+  const current = await findUserByEmail(user.email);
+  if (current && (await verifyPassword(parsed.data.password, current.passwordHash))) {
+    return { ok: false, error: "Elegí una contraseña distinta a la que te dieron." };
+  }
+  await setUserPassword(user.id, parsed.data.password);
   redirect("/eventos");
 }
 

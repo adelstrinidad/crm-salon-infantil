@@ -62,6 +62,8 @@ describe("bootstrap admin", () => {
   it("creates the first account from .env as ADMIN with a display name", async () => {
     const user = await ensureAdminUser();
     expect(user).toMatchObject({ role: "ADMIN", active: true, name: BOOTSTRAP_ADMIN_NAME });
+    // The bootstrap password sits in a deploy config: replaced on first login.
+    expect(user!.mustChangePassword).toBe(true);
   });
 });
 
@@ -70,6 +72,8 @@ describe("createUser", () => {
     const user = await newUser({ role: "SUPERVISOR" });
 
     expect(user).toMatchObject({ role: "SUPERVISOR", active: true });
+    // The admin chose it, so the user must pick their own on first login.
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mustChangePassword).toBe(true);
     expect(user).not.toHaveProperty("passwordHash");
     expect(await verifyCredentials(user.email, PASSWORD)).not.toBeNull();
   });
@@ -174,7 +178,9 @@ describe("adminSetUserPassword", () => {
     const user = await newUser();
     const { token } = await createResetToken(user.id);
 
+    await prisma.user.update({ where: { id: user.id }, data: { mustChangePassword: false } });
     await adminSetUserPassword(user.id, "otraClave99");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mustChangePassword).toBe(true);
 
     expect(await verifyCredentials(user.email, "otraClave99")).not.toBeNull();
     expect(await verifyCredentials(user.email, PASSWORD)).toBeNull();

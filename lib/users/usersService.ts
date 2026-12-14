@@ -47,6 +47,8 @@ export async function createUser(data: CreateUserValues) {
       email: data.email,
       role: data.role,
       passwordHash: await hashPassword(data.password),
+      // The admin chose it — the new user replaces it on first login.
+      mustChangePassword: true,
     },
     select: publicFields,
   });
@@ -83,5 +85,5 @@ export async function updateUser(actorId: string, id: string, data: UpdateUserVa
 export async function adminSetUserPassword(id: string, password: string): Promise<void> {
   const target = await prisma.user.findUnique({ where: { id }, select: { id: true } });
   if (!target) throw new UserChangeRefusedError("El usuario no existe.");
-  await setUserPassword(id, password);
+  await setUserPassword(id, password, { chosenByOwner: false });
 }
