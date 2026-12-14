@@ -5,7 +5,7 @@ import {
   settleProviderPayment,
   settleServicePayment,
 } from "@/lib/pagos/pagosService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 export type PaymentSourceKind = "event-provider" | "service";
 
@@ -20,7 +20,7 @@ export async function pagarPrestadorAction(
   id: string,
   accountId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  await requireSession();
+  await requirePermission("pago.prestador");
   if (!accountId) return { ok: false, error: "Seleccioná una cuenta" };
 
   const result =
