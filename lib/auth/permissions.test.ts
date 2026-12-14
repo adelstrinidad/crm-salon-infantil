@@ -49,6 +49,14 @@ const GUARDED_ACTION_FILES = [
   "app/(dashboard)/eventos/[id]/staff-actions.ts",
   "app/(dashboard)/eventos/[id]/bonificados-actions.ts",
   "app/(dashboard)/eventos/[id]/consumos-actions.ts",
+  "app/(dashboard)/servicios/actions.ts",
+  "app/(dashboard)/tipos-evento/actions.ts",
+  "app/(dashboard)/prestadores/actions.ts",
+  "app/(dashboard)/personal/actions.ts",
+  "app/(dashboard)/proveedores/actions.ts",
+  "app/(dashboard)/clientes/actions.ts",
+  "app/(dashboard)/insumos/actions.ts",
+  "app/(dashboard)/compras/actions.ts",
 ];
 
 // Splits a file into "export async function X(...) { ...body }" chunks, each
