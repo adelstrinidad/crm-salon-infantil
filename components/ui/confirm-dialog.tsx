@@ -23,6 +23,10 @@ type ConfirmDialogProps = {
   destructive?: boolean;
   loading?: boolean;
   error?: string | null;
+  /** Extra fields rendered in the body (e.g. an approval code). */
+  children?: ReactNode;
+  /** Keep confirm disabled until the body's fields are filled. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -36,6 +40,8 @@ export function ConfirmDialog({
   destructive = false,
   loading = false,
   error,
+  children,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -50,11 +56,12 @@ export function ConfirmDialog({
       >
         <SectionTitle>{title}</SectionTitle>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        {children}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex gap-3 pt-1">
           <Button
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             variant={destructive ? "destructive" : "default"}
             className="flex-1"
           >

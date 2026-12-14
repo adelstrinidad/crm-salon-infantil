@@ -1,21 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { ApprovalConfirmButton } from "@/components/auth/ApprovalConfirmButton";
 import { deleteInsumoAction } from "./actions";
 
 export function DeleteInsumoButton({ id }: { id: string }) {
   const router = useRouter();
 
   return (
-    <ConfirmButton
+    <ApprovalConfirmButton
+      context={{ general: true }}
+      idPrefix={`eliminar-${id}`}
       title="¿Eliminar este insumo?"
       description="Se borra también su historial de stock."
       confirmLabel="Eliminar"
-      destructive
       size="sm"
-      onConfirm={async () => {
-        const result = await deleteInsumoAction(id);
+      onConfirm={async ({ approval }) => {
+        const result = await deleteInsumoAction(id, approval);
         if (result.ok) {
           router.push("/insumos");
           router.refresh();
@@ -24,6 +25,6 @@ export function DeleteInsumoButton({ id }: { id: string }) {
       }}
     >
       Eliminar
-    </ConfirmButton>
+    </ApprovalConfirmButton>
   );
 }

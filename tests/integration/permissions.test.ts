@@ -45,6 +45,11 @@ const { createAccountAction, createMovementAction, deleteMovementAction } = awai
 );
 const { pagarPersonalAction } = await import("@/app/(dashboard)/pagos/personal/actions");
 
+// The role guard runs before the approval check, so a forbidden role gets the
+// 404 whatever it sends. Approval-gated paths are covered in
+// approvalRequired.test.ts.
+const NO_APPROVAL = { approverId: "", code: "" };
+
 async function logInAs(role: UserRole) {
   const user = await prisma.user.create({
     data: {
@@ -178,9 +183,9 @@ describe("catálogo, clientes y stock", () => {
     expect(
       await outcome(adjustStockAction({ insumoId: insumo.id, op: "merma", qty: "1" })),
     ).toBe("allowed");
-    expect(await outcome(deleteClientAction(existing.id))).toMatch(/404/);
+    expect(await outcome(deleteClientAction(existing.id, NO_APPROVAL))).toMatch(/404/);
     expect(await outcome(createServiceAction(service))).toMatch(/404/);
-    expect(await outcome(deleteServiceAction(svc.id))).toMatch(/404/);
+    expect(await outcome(deleteServiceAction(svc.id, NO_APPROVAL))).toMatch(/404/);
     // The guard runs before validation, so an empty purchase is enough here.
     expect(await outcome(createCompraAction({ proveedorId: "", date: "", lines: [] }))).toMatch(/404/);
     expect(await prisma.client.count({ where: { id: existing.id } })).toBe(1);
@@ -190,12 +195,6 @@ describe("catálogo, clientes y stock", () => {
     await logInAs("PERSONAL");
     expect(await outcome(createClientAction(client))).toMatch(/404/);
     expect(await prisma.client.count()).toBe(0);
-  });
-
-  it("ADMIN can delete a client", async () => {
-    await logInAs("ADMIN");
-    const existing = await makeClient();
-    expect(await outcome(deleteClientAction(existing.id))).toBe("allowed");
   });
 });
 
@@ -214,7 +213,7 @@ describe("finanzas y pagos", () => {
           createMovementAction({ accountId: account.id, type: "INGRESO", amount: "100", date: "2026-12-13" }),
         ),
       ).toMatch(/404/);
-      expect(await outcome(deleteMovementAction(movement.id))).toMatch(/404/);
+      expect(await outcome(deleteMovementAction(movement.id, NO_APPROVAL))).toMatch(/404/);
       expect(await outcome(pagarPersonalAction("no-such-line", account.id))).toMatch(/404/);
     }
     expect(await prisma.account.count()).toBe(1);

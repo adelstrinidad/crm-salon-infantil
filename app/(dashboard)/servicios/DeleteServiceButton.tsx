@@ -1,18 +1,19 @@
 "use client";
 
-import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { ApprovalConfirmButton } from "@/components/auth/ApprovalConfirmButton";
 import { deleteServiceAction } from "./actions";
 
 export function DeleteServiceButton({ id }: { id: string }) {
   return (
-    <ConfirmButton
+    <ApprovalConfirmButton
+      context={{ general: true }}
+      idPrefix={`eliminar-${id}`}
       title="¿Eliminar este servicio?"
       confirmLabel="Eliminar"
-      destructive
       size="sm"
-      onConfirm={() => deleteServiceAction(id)}
+      onConfirm={({ approval }) => deleteServiceAction(id, approval)}
     >
       Eliminar
-    </ConfirmButton>
+    </ApprovalConfirmButton>
   );
 }

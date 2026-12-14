@@ -1,18 +1,19 @@
 "use client";
 
-import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { ApprovalConfirmButton } from "@/components/auth/ApprovalConfirmButton";
 import { deleteEventTypeAction } from "./actions";
 
 export function DeleteEventTypeButton({ id }: { id: string }) {
   return (
-    <ConfirmButton
+    <ApprovalConfirmButton
+      context={{ general: true }}
+      idPrefix={`eliminar-${id}`}
       title="¿Eliminar este tipo de evento?"
       confirmLabel="Eliminar"
-      destructive
       size="sm"
-      onConfirm={() => deleteEventTypeAction(id)}
+      onConfirm={({ approval }) => deleteEventTypeAction(id, approval)}
     >
       Eliminar
-    </ConfirmButton>
+    </ApprovalConfirmButton>
   );
 }

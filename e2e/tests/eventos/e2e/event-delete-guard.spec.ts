@@ -2,8 +2,10 @@ import { test, expect } from "../../../fixtures/pom/test-options";
 import { generateEvento } from "../../../test-data/factories/eventos/evento.factory";
 import { PAYMENT_LIFECYCLE } from "../../../test-data/static/eventos/financials";
 import { Messages } from "../../../enums/app/messages";
+import { MANAGER_CODE } from "../../../config/credentials";
 
-// Delete guard: only a financially "clean" event (no cobros/pagos) is deletable.
+// Delete guard: only a financially "clean" event (no cobros/pagos) is deletable,
+// and deleting asks for an approval code (the admin's own, preselected).
 // A clean RESERVADO event is removed from the list; an event that has collected
 // money keeps the confirm dialog open with the blocking reason and survives.
 test.describe("Eventos — guard de eliminación (solo eventos limpios)", () => {
@@ -22,7 +24,7 @@ test.describe("Eventos — guard de eliminación (solo eventos limpios)", () => 
       await test.step("When it is deleted from the list", async () => {
         await eventosListPage.goto(evento.name);
         await expect(eventosListPage.eventLink(evento.name)).toBeVisible();
-        await eventosListPage.deleteEvent(evento.name);
+        await eventosListPage.deleteEvent(evento.name, MANAGER_CODE);
       });
 
       await test.step("Then the event is gone from the list", async () => {
@@ -49,7 +51,7 @@ test.describe("Eventos — guard de eliminación (solo eventos limpios)", () => 
 
       await test.step("When deletion is attempted from the list", async () => {
         await eventosListPage.goto(evento.name);
-        await eventosListPage.deleteEvent(evento.name);
+        await eventosListPage.deleteEvent(evento.name, MANAGER_CODE);
       });
 
       await test.step("Then the dialog stays open with the blocking reason", async () => {

@@ -62,3 +62,13 @@ export const cobroSchema = cobroInputSchema.transform((data) => ({
 
 export type CobroInput = z.infer<typeof cobroInputSchema>;
 export type CobroValues = z.output<typeof cobroSchema>;
+
+// ── Cancellation (→ SUSPENDIDO) ──────────────────────────────────────────────
+// Needs a written reason; the approval ({approverId, code}) is checked
+// separately by requireApprovedPermission.
+export const MAX_CANCEL_REASON_LENGTH = 500;
+export const cancelReasonSchema = z
+  .string()
+  .trim()
+  .min(1, "Escribí el motivo de la cancelación")
+  .max(MAX_CANCEL_REASON_LENGTH, `El motivo no puede superar los ${MAX_CANCEL_REASON_LENGTH} caracteres`);

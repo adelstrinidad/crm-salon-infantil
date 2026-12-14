@@ -1,4 +1,5 @@
 import { Locator, Page } from "@playwright/test";
+import { Messages } from "../../enums/app/messages";
 
 /** Read-only event detail page (/eventos/{id}) with the financial summary. */
 export class EventoDetailPage {
@@ -199,6 +200,48 @@ export class EventoDetailPage {
   /** Open the movimientos "Ver detalle" modal (full movement table). */
   async openMovimientosDetalle(): Promise<void> {
     await this.page.getByRole("button", { name: "Ver detalle de movimientos" }).click();
+  }
+
+  get cancelarEventoButton(): Locator {
+    return this.page.getByRole("button", { name: "Cancelar evento" });
+  }
+  get cancelReasonInput(): Locator {
+    return this.page.getByLabel("Motivo de la cancelación");
+  }
+  get cancelApprovalCodeInput(): Locator {
+    return this.page.getByLabel("Código de aprobación *");
+  }
+  get cancelConfirmButton(): Locator {
+    return this.page.getByRole("button", { name: "Sí, cancelar" });
+  }
+  /** The "Cancelado el …" notice with who cancelled, who authorized and why. */
+  get cancellationNotice(): Locator {
+    return this.page.getByText(/^Cancelado el /);
+  }
+  /**
+   * The cancellation reason as shown in the notice.
+   * @param {string} reason - Reason typed when cancelling.
+   * @returns {Locator}
+   */
+  cancelReasonText(reason: string): Locator {
+    return this.page.getByText(reason);
+  }
+  get approvalError(): Locator {
+    return this.page.getByText(Messages.APPROVAL_INVALID);
+  }
+
+  /**
+   * Cancel the event (state → "Suspendido") with a reason, authorized with the
+   * preselected approver's code.
+   * @param {string} reason - Why the event is cancelled.
+   * @param {string} code - Approval code of the preselected approver.
+   * @returns {Promise<void>}
+   */
+  async cancelarEvento(reason: string, code: string): Promise<void> {
+    await this.cancelarEventoButton.click();
+    await this.cancelReasonInput.fill(reason);
+    await this.cancelApprovalCodeInput.fill(code);
+    await this.cancelConfirmButton.click();
   }
 
   /**

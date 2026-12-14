@@ -217,6 +217,12 @@ export function EventForm({
   const removeStaff = (staffId: string) =>
     setSelectedStaff((prev) => prev.filter((l) => l.staffId !== staffId));
 
+  // Cancelling (Suspendido) has its own button with reason + approval, so it is
+  // not offered here — unless the event already is suspended, to show it.
+  const stateOptions = Object.values(EventState).filter(
+    (s) => s !== EventState.SUSPENDIDO || defaultValues?.state === EventState.SUSPENDIDO,
+  );
+
   const buildSubmit = (overrideState?: EventState) =>
     handleSubmit(async (formInput) => {
       setServerError(null);
@@ -366,7 +372,7 @@ export function EventForm({
           <div className="space-y-1">
             <Label>Estado</Label>
             <Select
-              items={Object.fromEntries(Object.values(EventState).map((s) => [s, statusBadgeLabel(s)]))}
+              items={Object.fromEntries(stateOptions.map((s) => [s, statusBadgeLabel(s)]))}
               value={watch("state") ?? EventState.PRESUPUESTADO}
               onValueChange={(v) => {
                 setValue("state", v as EventState);
@@ -377,7 +383,7 @@ export function EventForm({
                 <SelectValue placeholder="Seleccione estado" />
               </SelectTrigger>
               <SelectContent>
-                {Object.values(EventState).map((s) => (
+                {stateOptions.map((s) => (
                   <SelectItem key={s} value={s}>
                     {statusBadgeLabel(s)}
                   </SelectItem>

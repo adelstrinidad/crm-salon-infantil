@@ -17,20 +17,33 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ApprovalFields, EMPTY_APPROVAL, isApprovalFilled } from "@/components/auth/ApprovalFields";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type Account = { id: string; name: string };
 
 type Props = {
-  onSubmit: (d: MovementFormInput) => Promise<{ ok: boolean; error?: string }>;
+  // `approval` is only sent when `requiresApproval` is set (editing a movement).
+  onSubmit: (d: MovementFormInput, approval: ApprovalInput) => Promise<{ ok: boolean; error?: string }>;
   accounts: Account[];
   defaultValues?: Partial<MovementFormInput>;
   submitLabel: string;
   cancelHref?: string;
+  // Editing an existing movement rewrites the books: ask who authorizes.
+  requiresApproval?: boolean;
 };
 
-export function MovementForm({ onSubmit, accounts, defaultValues, submitLabel, cancelHref = "/finanzas" }: Props) {
+export function MovementForm({
+  onSubmit,
+  accounts,
+  defaultValues,
+  submitLabel,
+  cancelHref = "/finanzas",
+  requiresApproval = false,
+}: Props) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [approval, setApproval] = useState<ApprovalInput>(EMPTY_APPROVAL);
   const {
     register, handleSubmit, watch, setValue,
     formState: { errors, isSubmitting },
@@ -49,7 +62,7 @@ export function MovementForm({ onSubmit, accounts, defaultValues, submitLabel, c
 
   const submit = handleSubmit(async (data) => {
     setServerError(null);
-    const result = await onSubmit(data);
+    const result = await onSubmit(data, approval);
     if (result.ok) { router.push(cancelHref); router.refresh(); }
     else setServerError(result.error ?? "Error al guardar");
   });
@@ -138,9 +151,23 @@ export function MovementForm({ onSubmit, accounts, defaultValues, submitLabel, c
         </div>
       </div>
 
+      {requiresApproval && (
+        <div className="space-y-3 rounded-lg border border-border p-4">
+          <p className="text-sm text-muted-foreground">
+            Editar un movimiento cambia los saldos: necesita la autorización de un supervisor.
+          </p>
+          <ApprovalFields
+            context={{ general: true }}
+            idPrefix="editar-movimiento"
+            value={approval}
+            onChange={setApproval}
+          />
+        </div>
+      )}
+
       {serverError && <p className="text-sm text-destructive">{serverError}</p>}
       <div className="flex gap-3">
-        <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Guardando…" : submitLabel}</Button>
+        <Button type="submit" disabled={isSubmitting || (requiresApproval && !isApprovalFilled(approval))}>{isSubmitting ? "Guardando…" : submitLabel}</Button>
         <Link href={cancelHref} className={cn(buttonVariants({ variant: "outline" }))}>Cancelar</Link>
       </div>
     </form>

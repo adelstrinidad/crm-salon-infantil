@@ -1,6 +1,6 @@
 # Plan: control de acceso por roles (RBAC)
 
-**Estado**: F0, F1, F2, F3 y F6 implementadas; F4 y F5 pendientes
+**Estado**: F0–F4 y F6 implementadas; F5 (auditoría) pendiente
 **Alcance**: 44 pantallas, 57 server actions
 **Fecha**: 2026-09-17
 
@@ -305,7 +305,7 @@ Propuesta: agregar `actorUserId` + `approvedByUserId` a esas tres tablas, y un `
 | **F1** ✅ | Gate de rutas por rol en `proxy.ts`, nav filtrado, 404 en lo ajeno | `proxy.ts`, `components/dashboard/SidebarNav.tsx` | Sí |
 | **F2** ✅ | `lib/auth/permissions.ts` + `requirePermission()` en las 57 actions | los 20 `actions.ts` | Sí, pero **partir por dominio** (ver abajo) |
 | **F3** ✅ | Código por usuario, `Event.supervisorId`, diálogo usuario+código, rate limit por usuario | `lib/auth/managerCode*`, `components/ui/confirm-dialog.tsx`, consumos y pagos | Sí |
-| **F4** | Cancelar evento (motivo + auditoría), borrar evento/catálogo/cliente, editar/borrar movimiento | eventos, clientes, catálogo, finanzas | Después de F2 y F3 |
+| **F4** ✅ | Cancelar evento (motivo + auditoría), borrar evento/catálogo/cliente, editar/borrar movimiento | eventos, clientes, catálogo, finanzas | Después de F2 y F3 |
 | **F5** | `actorUserId`/`approvedByUserId` en las 3 tablas de auditoría, `AuditLog`, pantalla de consulta | auditoría transversal | Última |
 | **F6** ✅ | 3 `storageState` (admin/supervisor/personal), fixtures por rol, specs de negativa | `e2e/` completo | Sí, desde el día 2 |
 

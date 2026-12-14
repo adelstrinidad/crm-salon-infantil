@@ -3,13 +3,16 @@
 // The action receives raw form input (strings) and parses it through eventSchema (strings → Dates).
 
 import { revalidatePath } from "next/cache";
-import { eventSchema } from "@/lib/events/schema";
+import { eventSchema, cancelReasonSchema } from "@/lib/events/schema";
 import type { EventFormInput } from "@/lib/events/schema";
 import {
   createEvent,
   updateEvent,
   deleteEvent,
   EventNotCleanError,
+  cancelEvent,
+  CancelRequiresApprovalError,
+  EventNotCancellableError,
   rescheduleEvent,
   findBlockingOverlap,
   isBlockingState,
@@ -19,6 +22,8 @@ import { addServiceToEvent } from "@/lib/events/eventServiceLines";
 import { addProviderToEvent } from "@/lib/events/eventProviderLines";
 import { addStaffToEvent } from "@/lib/events/eventStaffLines";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type EventLines = {
   services: { serviceId: string; qty: number }[];
@@ -59,6 +64,8 @@ export async function createEventAction(
   }
   const conflict = await doubleBookingError(parsed.data.state, parsed.data.startAt, parsed.data.endAt);
   if (conflict) return { ok: false, error: conflict };
+  // A new event can't be born cancelled; createEvent refuses it too.
+  if (parsed.data.state === "SUSPENDIDO") return { ok: false, error: new CancelRequiresApprovalError().message };
   const event = await createEvent(parsed.data);
   if (lines?.services?.length) {
     await Promise.all(lines.services.map((l) => addServiceToEvent(event.id, l.serviceId, l.qty)));
@@ -88,7 +95,12 @@ export async function updateEventAction(
   }
   const conflict = await doubleBookingError(parsed.data.state, parsed.data.startAt, parsed.data.endAt, id);
   if (conflict) return { ok: false, error: conflict };
-  await updateEvent(id, parsed.data);
+  try {
+    await updateEvent(id, parsed.data);
+  } catch (e) {
+    if (e instanceof CancelRequiresApprovalError) return { ok: false, error: e.message };
+    throw e;
+  }
   revalidatePath("/eventos");
   return { ok: true };
 }
@@ -111,8 +123,9 @@ export async function rescheduleEventAction(
   return { ok: true };
 }
 
-export async function deleteEventAction(id: string): Promise<ActionResult> {
-  await requirePermission("evento.eliminar");
+export async function deleteEventAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("evento.eliminar", approval);
+  if (!approved.ok) return approved;
   try {
     await deleteEvent(id);
   } catch (e) {
@@ -121,5 +134,33 @@ export async function deleteEventAction(id: string): Promise<ActionResult> {
     throw e;
   }
   revalidatePath("/eventos");
+  return { ok: true };
+}
+
+// Cancel = move to SUSPENDIDO with a reason and a supervisor's own code. The
+// event records who cancelled, who authorized and why (the event keeps its
+// supervisor — approving does not take over the event).
+export async function cancelEventAction(
+  id: string,
+  input: ApprovalInput & { reason: string }
+): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("evento.cancelar", input);
+  if (!approved.ok) return approved;
+  const reason = cancelReasonSchema.safeParse(input.reason);
+  if (!reason.success) return { ok: false, error: reason.error.issues[0].message };
+
+  try {
+    await cancelEvent(id, {
+      reason: reason.data,
+      cancelledById: approved.user.id,
+      approvedById: approved.approver.id,
+    });
+  } catch (e) {
+    if (e instanceof EventNotCancellableError) return { ok: false, error: e.message };
+    throw e;
+  }
+  revalidatePath("/eventos");
+  revalidatePath(`/eventos/${id}`);
+  revalidatePath("/calendario");
   return { ok: true };
 }

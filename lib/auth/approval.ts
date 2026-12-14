@@ -217,13 +217,15 @@ export type ApprovalOptions = { approvers: Approver[]; defaultApproverId: string
 
 export async function getApprovalOptions(
   currentUserId: string,
-  context: { eventId: string } | { reversal: { kind: string; id: string } }
+  context: { eventId: string } | { reversal: { kind: string; id: string } } | { general: true }
 ): Promise<ApprovalOptions> {
   const approvers = await listApprovers();
   const eventId =
     "eventId" in context
       ? context.eventId
-      : await reversalEventId(context.reversal.kind, context.reversal.id);
+      : "reversal" in context
+        ? await reversalEventId(context.reversal.kind, context.reversal.id)
+        : null;
   const event = eventId
     ? await prisma.event.findUnique({ where: { id: eventId }, select: { supervisorId: true } })
     : null;

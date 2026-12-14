@@ -69,6 +69,15 @@ model Event {
   // authorizes a void with their own approval code.
   supervisorId String?
   supervisor   User?             @relation("EventSupervisor", fields: [supervisorId], references: [id])
+
+  // Cancellation (state SUSPENDIDO) is approval-gated: who asked, who
+  // authorized with their own code, when and why. Set once by cancelEvent().
+  cancelReason       String?
+  cancelledAt        DateTime?
+  cancelledById      String?
+  cancelledBy        User?     @relation("EventCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelApprovedById String?
+  cancelApprovedBy   User?     @relation("EventCancelApprovedBy", fields: [cancelApprovedById], references: [id], onDelete: SetNull)
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   client      Client?            @relation(fields: [clientId], references: [id])
@@ -500,6 +509,8 @@ model User {
 
   resetTokens       PasswordResetToken[]
   supervisedEvents  Event[]              @relation("EventSupervisor")
+  cancelledEvents   Event[]              @relation("EventCancelledBy")
+  approvedCancels   Event[]              @relation("EventCancelApprovedBy")
 }
 
 // ─── Auth: password reset tokens ──────────────────────────────────────────────

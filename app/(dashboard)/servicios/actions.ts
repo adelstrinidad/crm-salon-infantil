@@ -5,6 +5,8 @@ import { serviceSchema } from "@/lib/services/schema";
 import type { ServiceFormInput } from "@/lib/services/schema";
 import { createService, updateService, deleteService } from "@/lib/services/serviceService";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -29,8 +31,9 @@ export async function updateServiceAction(
   return { ok: true };
 }
 
-export async function deleteServiceAction(id: string): Promise<ActionResult> {
-  await requirePermission("catalogo.eliminar");
+export async function deleteServiceAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("catalogo.eliminar", approval);
+  if (!approved.ok) return approved;
   await deleteService(id);
   revalidatePath("/servicios");
   return { ok: true };

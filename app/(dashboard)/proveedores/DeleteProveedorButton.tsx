@@ -1,20 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { ApprovalConfirmButton } from "@/components/auth/ApprovalConfirmButton";
 import { deleteProveedorAction } from "./actions";
 
 export function DeleteProveedorButton({ id }: { id: string }) {
   const router = useRouter();
 
   return (
-    <ConfirmButton
+    <ApprovalConfirmButton
+      context={{ general: true }}
+      idPrefix={`eliminar-${id}`}
       title="¿Eliminar este proveedor?"
       confirmLabel="Eliminar"
-      destructive
       size="sm"
-      onConfirm={async () => {
-        const result = await deleteProveedorAction(id);
+      onConfirm={async ({ approval }) => {
+        const result = await deleteProveedorAction(id, approval);
         if (result.ok) {
           router.push("/proveedores");
           router.refresh();
@@ -23,6 +24,6 @@ export function DeleteProveedorButton({ id }: { id: string }) {
       }}
     >
       Eliminar
-    </ConfirmButton>
+    </ApprovalConfirmButton>
   );
 }
