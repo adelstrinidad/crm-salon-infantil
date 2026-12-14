@@ -25,6 +25,10 @@ export class EventosListPage {
     return this.page.getByRole("button", { name: "Eliminar", exact: true });
   }
 
+  get approvalCodeInput(): Locator {
+    return this.page.getByLabel("Código de aprobación *");
+  }
+
   /** Error notice shown inside the dialog when a delete is refused. */
   get dialogError(): Locator {
     return this.page.getByText(/No se puede eliminar/i);
@@ -42,12 +46,15 @@ export class EventosListPage {
   }
 
   /**
-   * Open the delete confirmation for an event and confirm it.
+   * Open the delete confirmation for an event, authorize it with the
+   * preselected approver's code (the logged-in admin), and confirm.
    * @param {string} name - Event name (matches the row's delete trigger).
+   * @param {string} code - Approval code of the preselected approver.
    * @returns {Promise<void>}
    */
-  async deleteEvent(name: string): Promise<void> {
+  async deleteEvent(name: string, code: string): Promise<void> {
     await this.deleteTrigger(name).click();
+    await this.approvalCodeInput.fill(code);
     await this.confirmButton.click();
   }
 }

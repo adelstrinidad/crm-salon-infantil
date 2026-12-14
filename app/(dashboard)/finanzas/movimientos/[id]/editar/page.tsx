@@ -3,6 +3,7 @@ import { getMovement, listAccounts } from "@/lib/finanzas/finanzasService";
 import { MovementForm } from "@/components/finanzas/MovementForm";
 import { updateMovementAction } from "../../../actions";
 import type { MovementFormInput } from "@/lib/finanzas/schema";
+import type { ApprovalInput } from "@/lib/auth/schema";
 import { centsToPesos } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -32,9 +33,9 @@ export default async function EditarMovimientoPage({ params }: Props) {
     description: movement.description ?? "",
   };
 
-  async function handleSubmit(data: MovementFormInput) {
+  async function handleSubmit(data: MovementFormInput, approval: ApprovalInput) {
     "use server";
-    return updateMovementAction(id, data);
+    return updateMovementAction(id, data, approval);
   }
 
   return (
@@ -46,6 +47,7 @@ export default async function EditarMovimientoPage({ params }: Props) {
         defaultValues={defaultValues}
         submitLabel="Guardar cambios"
         cancelHref="/finanzas/movimientos"
+        requiresApproval
       />
     </div>
   );

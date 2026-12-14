@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { clientFormSchema, type ClientFormInput } from "@/lib/clients/schema";
 import { createClient, updateClient, deleteClient } from "@/lib/clients/clientService";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -36,8 +38,9 @@ export async function updateClientAction(id: string, input: ClientFormInput): Pr
   return { ok: true };
 }
 
-export async function deleteClientAction(id: string): Promise<ActionResult> {
-  await requirePermission("cliente.eliminar");
+export async function deleteClientAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("cliente.eliminar", approval);
+  if (!approved.ok) return approved;
   await deleteClient(id);
   revalidatePath("/clientes");
   return { ok: true };

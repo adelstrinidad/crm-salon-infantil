@@ -82,12 +82,57 @@ export async function getEvent(id: string) {
   return prisma.event.findUniqueOrThrow({ where: { id } });
 }
 
+// Cancelling (→ SUSPENDIDO) needs a reason and a supervisor's approval, so it
+// only happens through cancelEvent(). The plain create/update paths refuse to
+// put an event INTO that state; an already-suspended event keeps it.
+export class CancelRequiresApprovalError extends Error {
+  constructor() {
+    super("Para cancelar el evento usá “Cancelar evento”: pide motivo y autorización.");
+    this.name = "CancelRequiresApprovalError";
+  }
+}
+
 export async function createEvent(data: EventFormValues) {
+  if (data.state === "SUSPENDIDO") throw new CancelRequiresApprovalError();
   return prisma.event.create({ data });
 }
 
 export async function updateEvent(id: string, data: EventFormValues) {
+  if (data.state === "SUSPENDIDO") {
+    const current = await prisma.event.findUniqueOrThrow({ where: { id }, select: { state: true } });
+    if (current.state !== "SUSPENDIDO") throw new CancelRequiresApprovalError();
+  }
   return prisma.event.update({ where: { id }, data });
+}
+
+// A closed event is history and a suspended one is already cancelled.
+const UNCANCELLABLE_STATES: readonly EventState[] = ["CERRADO", "SUSPENDIDO"];
+
+export class EventNotCancellableError extends Error {
+  constructor() {
+    super("Solo se puede cancelar un evento que no esté cerrado ni ya cancelado.");
+    this.name = "EventNotCancellableError";
+  }
+}
+
+// Cancel an event: state SUSPENDIDO plus the record of who asked, who
+// authorized and why. The `state: notIn` guard makes it atomic — two
+// concurrent cancels cannot both write their reason.
+export async function cancelEvent(
+  id: string,
+  data: { reason: string; cancelledById: string; approvedById: string }
+) {
+  const updated = await prisma.event.updateMany({
+    where: { id, state: { notIn: [...UNCANCELLABLE_STATES] } },
+    data: {
+      state: "SUSPENDIDO",
+      cancelReason: data.reason,
+      cancelledAt: new Date(),
+      cancelledById: data.cancelledById,
+      cancelApprovedById: data.approvedById,
+    },
+  });
+  if (updated.count === 0) throw new EventNotCancellableError();
 }
 
 // Thrown by deleteEvent when an event is not "clean" enough to remove. The

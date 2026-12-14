@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { proveedorSchema, ProveedorFormValues } from "@/lib/proveedores/schema";
 import { createProveedor, updateProveedor, deleteProveedor } from "@/lib/proveedores/proveedorService";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -25,8 +27,9 @@ export async function updateProveedorAction(id: string, data: ProveedorFormValue
   return { ok: true };
 }
 
-export async function deleteProveedorAction(id: string): Promise<ActionResult> {
-  await requirePermission("catalogo.eliminar");
+export async function deleteProveedorAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("catalogo.eliminar", approval);
+  if (!approved.ok) return approved;
   await deleteProveedor(id);
   revalidatePath("/proveedores");
   return { ok: true };

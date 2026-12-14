@@ -51,7 +51,7 @@ There is deliberately no "change password" form behind the login: a new password
 
 ### Approval codes
 
-Each ADMIN and SUPERVISOR has their **own** approval code (`User.approvalCodeHash`). It authorizes voiding a consumo line and reversing a payment: the dialog asks for **Supervisor + Código**, prefilled with the event's supervisor (whoever started it), and any other active approver can pick themselves and type their code. Wrong attempts are rate-limited per approver.
+Each ADMIN and SUPERVISOR has their **own** approval code (`User.approvalCodeHash`). It authorizes voiding a consumo line, reversing a payment, **cancelling an event** (with a written reason, recorded on the event with who cancelled and who authorized), deleting an event, a catalog item or a client, and editing or deleting a movement: the dialog asks for **Supervisor + Código**, prefilled with the event's supervisor (whoever started it), and any other active approver can pick themselves and type their code. Wrong attempts are rate-limited per approver.
 
 Set or rotate your own code at **/cuenta → Código de aprobación** (rotation asks for the current one). "¿Olvidaste el código?" emails a single-use link that resets only your own code.
 

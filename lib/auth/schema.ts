@@ -103,9 +103,12 @@ export const approvalInputSchema = z.object(approvalShape);
 // Where the approval dialog was opened from, so the server can prefill the
 // event's supervisor. A payment reversal names its line and the server resolves
 // the event (if any) from it — the client never claims who is in charge.
+// `general` covers operations tied to no event (deleting a catalog item, a
+// client, a movement): the current user is preselected when they can approve.
 export const approvalContextSchema = z.union([
   z.object({ eventId: z.string().min(1) }),
   z.object({ reversal: z.object({ kind: z.string().min(1), id: z.string().min(1) }) }),
+  z.object({ general: z.literal(true) }),
 ]);
 
 export const requestResetSchema = z.object({

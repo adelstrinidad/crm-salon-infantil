@@ -4,6 +4,8 @@ export async function getEventWithAll(id: string) {
   return prisma.event.findUniqueOrThrow({
     where: { id },
     include: {
+      cancelledBy: { select: { name: true } },
+      cancelApprovedBy: { select: { name: true } },
       services: {
         include: { service: { include: { prestador: true } } },
         orderBy: { service: { name: "asc" } },

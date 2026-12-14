@@ -5,6 +5,8 @@ import { providerSchema } from "@/lib/providers/schema";
 import type { ProviderFormInput } from "@/lib/providers/schema";
 import { createProvider, updateProvider, deleteProvider } from "@/lib/providers/providerService";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -29,8 +31,9 @@ export async function updateProviderAction(
   return { ok: true };
 }
 
-export async function deleteProviderAction(id: string): Promise<ActionResult> {
-  await requirePermission("catalogo.eliminar");
+export async function deleteProviderAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("catalogo.eliminar", approval);
+  if (!approved.ok) return approved;
   await deleteProvider(id);
   revalidatePath("/prestadores");
   return { ok: true };

@@ -8,6 +8,8 @@ import {
   createMovement, updateMovement, deleteMovement,
 } from "@/lib/finanzas/finanzasService";
 import { requirePermission } from "@/lib/auth/session";
+import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -45,8 +47,15 @@ export async function createMovementAction(input: MovementFormInput): Promise<Ac
   return { ok: true };
 }
 
-export async function updateMovementAction(id: string, input: MovementFormInput): Promise<ActionResult> {
-  await requirePermission("movimiento.editar");
+// Editing or deleting a movement rewrites the books, so it needs a
+// supervisor's own code even for the ADMIN who asks.
+export async function updateMovementAction(
+  id: string,
+  input: MovementFormInput,
+  approval: ApprovalInput
+): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("movimiento.editar", approval);
+  if (!approved.ok) return approved;
   const parsed = movementSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await updateMovement(id, parsed.data);
@@ -55,8 +64,9 @@ export async function updateMovementAction(id: string, input: MovementFormInput)
   return { ok: true };
 }
 
-export async function deleteMovementAction(id: string): Promise<ActionResult> {
-  await requirePermission("movimiento.eliminar");
+export async function deleteMovementAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
+  const approved = await requireApprovedPermission("movimiento.eliminar", approval);
+  if (!approved.ok) return approved;
   await deleteMovement(id);
   revalidatePath("/finanzas");
   revalidatePath("/finanzas/movimientos");

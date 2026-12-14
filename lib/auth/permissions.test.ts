@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { PERMISSIONS, PERMISSION_KEYS, canRole, needsApproval } from "./permissions";
+import { PERMISSIONS, PERMISSION_KEYS, canRole, needsApproval, type PermissionKey } from "./permissions";
 import { USER_ROLES } from "./roles";
 
 describe("PERMISSIONS invariants", () => {
@@ -74,9 +74,18 @@ describe("Server Action coverage", () => {
 
     expect(source).not.toMatch(/requireSession\(/);
     for (const { name, body } of actions) {
-      const key = body.match(/await requirePermission\("([^"]+)"\)/)?.[1];
+      const key = body.match(/await require(?:Approved)?Permission\("([^"]+)"/)?.[1];
       expect(key, `${name} must call requirePermission`).toBeDefined();
       expect(PERMISSION_KEYS, `${name} uses an unknown permission`).toContain(key);
+
+      // An approval-gated permission must actually check a code: either the
+      // shared guard, or verifyApprovalCode where the code travels inside the
+      // operation's own schema (consumo voids, payment reversals).
+      if (needsApproval(key as PermissionKey)) {
+        const checksCode =
+          body.includes(`requireApprovedPermission("${key}"`) || body.includes("verifyApprovalCode(");
+        expect(checksCode, `${name} (${key}) must verify an approval code`).toBe(true);
+      }
     }
   });
 });

@@ -15,6 +15,9 @@ import { RegistrarCobroPanel } from "./RegistrarCobroPanel";
 import { RegistrarPagoConsumosPanel } from "./RegistrarPagoConsumosPanel";
 import { CobrarInvitadoPanel } from "./CobrarInvitadoPanel";
 import { IniciarEventoButton, CerrarConsumosButton } from "./ConsumosLifecycleButtons";
+import { CancelEventButton } from "./CancelEventButton";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 import { getEventConsumos, STARTABLE_STATES } from "@/lib/consumos/consumoService";
 import {
   computeConsumosFinancials,
@@ -54,6 +57,7 @@ function EditCta({ id, label, anchor }: { id: string; label: string; anchor: str
 
 export default async function EventoDetailPage({ params }: Props) {
   const { id } = await params;
+  const user = await requireSession();
 
   const [event, movements, accounts, consumos] = await Promise.all([
     getEventWithAll(id).catch(() => null),
@@ -62,6 +66,10 @@ export default async function EventoDetailPage({ params }: Props) {
     getEventConsumos(id),
   ]);
   if (!event) return notFound();
+
+  // UX only — cancelEventAction enforces role, state and the approval code.
+  const canCancel =
+    canRole(user.role, "evento.cancelar") && event.state !== "CERRADO" && event.state !== "SUSPENDIDO";
 
   // Consumption session status drives which actions the Consumos card offers.
   const consumosOpen = event.consumosStartedAt != null && event.consumosClosedAt == null;
@@ -164,6 +172,7 @@ export default async function EventoDetailPage({ params }: Props) {
           </Link>
           <RegistrarCobroPanel eventId={id} saldo={saldo} accounts={accounts} />
           {canStart && <IniciarEventoButton eventId={id} />}
+          {canCancel && <CancelEventButton eventId={id} />}
         </div>
       </div>
 
@@ -185,6 +194,15 @@ export default async function EventoDetailPage({ params }: Props) {
               <span className="font-medium">Estado: </span>
               <StatusBadge state={event.state} />
             </div>
+            {event.cancelledAt && (
+              <div className="rounded-md bg-destructive/10 px-3 py-2">
+                <p className="font-medium">Cancelado el {fmtDate(event.cancelledAt)}</p>
+                <p className="text-muted-foreground">
+                  Por {event.cancelledBy?.name ?? "—"}, autorizó {event.cancelApprovedBy?.name ?? "—"}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap">{event.cancelReason}</p>
+              </div>
+            )}
             <div>
               <span className="font-medium">Inicio: </span>
               <span>{fmtDate(event.startAt)}</span>

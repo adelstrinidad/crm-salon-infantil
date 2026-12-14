@@ -23,3 +23,11 @@ export function generateEvento(overrides?: Partial<EventoBasics>): EventoBasics 
 export function generateInvitadoLabel(): string {
   return `E2E ${faker.person.firstName()} ${faker.number.int({ min: 100, max: 999 })}`;
 }
+
+/**
+ * A written reason for cancelling an event.
+ * @returns {string}
+ */
+export function generateCancelReason(): string {
+  return `E2E ${faker.lorem.sentence({ min: 3, max: 8 })}`;
+}
