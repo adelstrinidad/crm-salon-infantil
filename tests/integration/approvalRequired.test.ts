@@ -62,35 +62,24 @@ async function digestOf(promise: Promise<unknown>): Promise<string | undefined> 
 }
 
 describe("cancelar evento", () => {
-  it("a SUPERVISOR cancels with a reason and their own code; the event records who and why", async () => {
-    const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(ana);
-
-    const result = await cancelEventAction(event.id, { ...anaApproves(), reason: "Lluvia" });
-
-    expect(result).toEqual({ ok: true });
-    const saved = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
-    expect(saved).toMatchObject({
-      state: "SUSPENDIDO",
-      cancelReason: "Lluvia",
-      cancelledById: ana.id,
-      cancelApprovedById: ana.id,
-    });
-    expect(saved.cancelledAt).toBeInstanceOf(Date);
-  });
-
-  it("the ADMIN can cancel with a supervisor's code", async () => {
+  it("the ADMIN cancels with a reason and a supervisor's code; the event records who and why", async () => {
     const event = await makeEvent({ state: "SENADO" });
     await logInAs(dueno);
 
     expect(await cancelEventAction(event.id, { ...anaApproves(), reason: "Pidió el cliente" })).toEqual({ ok: true });
     const saved = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
-    expect(saved).toMatchObject({ cancelledById: dueno.id, cancelApprovedById: ana.id });
+    expect(saved).toMatchObject({
+      state: "SUSPENDIDO",
+      cancelReason: "Pidió el cliente",
+      cancelledById: dueno.id,
+      cancelApprovedById: ana.id,
+    });
+    expect(saved.cancelledAt).toBeInstanceOf(Date);
   });
 
   it("a wrong code leaves the event as it was", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(ana);
+    await logInAs(dueno);
 
     expect(await cancelEventAction(event.id, { ...wrongCode(), reason: "Lluvia" })).toMatchObject({ ok: false });
     expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).state).toBe("RESERVADO");
@@ -98,7 +87,7 @@ describe("cancelar evento", () => {
 
   it("requires a reason", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(ana);
+    await logInAs(dueno);
 
     expect(await cancelEventAction(event.id, { ...anaApproves(), reason: "   " })).toMatchObject({ ok: false });
     expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).state).toBe("RESERVADO");
@@ -106,22 +95,24 @@ describe("cancelar evento", () => {
 
   it("refuses a closed event", async () => {
     const event = await makeEvent({ state: "CERRADO" });
-    await logInAs(ana);
+    await logInAs(dueno);
 
     expect(await cancelEventAction(event.id, { ...anaApproves(), reason: "x" })).toMatchObject({ ok: false });
     expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).state).toBe("CERRADO");
   });
 
-  it("PERSONAL gets a 404", async () => {
+  it("SUPERVISOR and PERSONAL get a 404, even with a valid code", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(carla);
-
-    expect(await digestOf(cancelEventAction(event.id, { ...anaApproves(), reason: "x" }))).toMatch(/404/);
+    for (const user of [ana, carla]) {
+      await logInAs(user);
+      expect(await digestOf(cancelEventAction(event.id, { ...anaApproves(), reason: "x" }))).toMatch(/404/);
+    }
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).state).toBe("RESERVADO");
   });
 
   it("the edit form can no longer move an event to SUSPENDIDO", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(ana);
+    await logInAs(dueno);
     const form: EventFormInput = {
       name: event.name,
       eventType: event.eventType,

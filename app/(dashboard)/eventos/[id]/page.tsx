@@ -18,6 +18,7 @@ import { IniciarEventoButton, CerrarConsumosButton } from "./ConsumosLifecycleBu
 import { CancelEventButton } from "./CancelEventButton";
 import { requireSession } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
+import { canSeeEvent, eventScopeFor } from "@/lib/events/visibility";
 import { getEventConsumos, STARTABLE_STATES } from "@/lib/consumos/consumoService";
 import {
   computeConsumosFinancials,
@@ -66,7 +67,8 @@ export default async function EventoDetailPage({ params }: Props) {
     listAccounts(),
     getEventConsumos(id),
   ]);
-  if (!event) return notFound();
+  // An event outside the role's visibility answers like a missing one.
+  if (!event || !canSeeEvent(eventScopeFor(user.role), event, new Date())) return notFound();
 
   // What this role may see and do here. UX only — every action re-checks its
   // permission server-side (requirePermission).

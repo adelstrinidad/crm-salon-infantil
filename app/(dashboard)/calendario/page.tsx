@@ -35,6 +35,7 @@ export default async function CalendarioPage({ searchParams }: Props) {
       defaultDateMs={new Date(year, now.getMonth(), now.getDate()).getTime()}
       canCreate={canRole(user.role, "evento.crear")}
       canReschedule={canRole(user.role, "evento.reprogramar")}
+      canOpenEvents={canRole(user.role, "calendario.abrirEvento")}
     />
   );
 }

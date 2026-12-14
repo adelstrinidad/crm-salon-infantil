@@ -33,7 +33,8 @@ describe("canRole", () => {
   it("follows the matrix", () => {
     expect(canRole("PERSONAL", "consumo.cargar")).toBe(true);
     expect(canRole("PERSONAL", "evento.crear")).toBe(false);
-    expect(canRole("SUPERVISOR", "evento.crear")).toBe(true);
+    expect(canRole("SUPERVISOR", "evento.crear")).toBe(false);
+    expect(canRole("SUPERVISOR", "consumo.iniciar")).toBe(true);
     expect(canRole("SUPERVISOR", "evento.costoPrestador")).toBe(false);
     expect(canRole("SUPERVISOR", "pago.anular")).toBe(false);
   });

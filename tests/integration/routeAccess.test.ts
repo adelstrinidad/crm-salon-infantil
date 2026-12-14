@@ -54,8 +54,8 @@ describe("requireRouteAccess", () => {
     const supervisor = await makeUser("SUPERVISOR");
     await logInAs(supervisor);
 
-    expect((await requireRouteAccess("/clientes")).id).toBe(supervisor.id);
-    expect((await requireRouteAccess("/eventos/[id]/editar")).id).toBe(supervisor.id);
+    expect((await requireRouteAccess("/calendario")).id).toBe(supervisor.id);
+    expect((await requireRouteAccess("/eventos/[id]/consumos")).id).toBe(supervisor.id);
   });
 
   it("answers 404 to a role the map does not grant", async () => {
@@ -63,6 +63,8 @@ describe("requireRouteAccess", () => {
     await logInAs(supervisor);
 
     expect(await digestOf(requireRouteAccess("/reportes"))).toMatch(/404/);
+    expect(await digestOf(requireRouteAccess("/clientes"))).toMatch(/404/);
+    expect(await digestOf(requireRouteAccess("/eventos/[id]/editar"))).toMatch(/404/);
   });
 
   it("uses the DB role, not the one frozen in the token, so a demotion applies at once", async () => {

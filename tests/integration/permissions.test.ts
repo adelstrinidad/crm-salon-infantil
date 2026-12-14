@@ -29,6 +29,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const { createEventAction } = await import("@/app/(dashboard)/eventos/actions");
 const { setProviderCostAction } = await import("@/app/(dashboard)/eventos/[id]/providers-actions");
+const { registrarCobroAction } = await import("@/app/(dashboard)/eventos/[id]/actions");
 const {
   startConsumosAction,
   addConsumoAction,
@@ -138,6 +139,14 @@ describe("SUPERVISOR", () => {
     expect(await startConsumosAction(event.id)).toEqual({ ok: true });
   });
 
+  // Runs the day's events; building them and collecting the saldo are the owner's.
+  it("gets a 404 creating an event or collecting its saldo", async () => {
+    const event = await makeEvent({ state: "SENADO" });
+    expect(await outcome(createEventAction({} as EventFormInput))).toMatch(/404/);
+    expect(await outcome(registrarCobroAction(event.id, {} as never))).toMatch(/404/);
+    expect(await prisma.movement.count()).toBe(0);
+  });
+
   it("gets a 404 when overriding a provider's per-event cost", async () => {
     const event = await makeEvent();
     const provider = await makeProvider();
@@ -167,19 +176,19 @@ describe("no session", () => {
 });
 
 // Catálogo, clientes y stock (docs/rbac-plan.md §5): the supervisor runs the
-// venue — clients and stock adjustments — but does not touch prices, costs or
-// deletions; floor staff touch none of it.
+// day's events and adjusts stock, but clients, prices, costs and deletions are
+// the owner's; floor staff touch none of it.
 describe("catálogo, clientes y stock", () => {
   const client = { name: "Cliente RBAC" };
   const service = { name: "Servicio RBAC", cost: "100", price: "200" };
 
-  it("SUPERVISOR manages clients and stock, nothing else", async () => {
+  it("SUPERVISOR adjusts stock, nothing else", async () => {
     await logInAs("SUPERVISOR");
     const existing = await makeClient();
     const insumo = await makeInsumo({ stockQty: 5 });
     const svc = await makeService();
 
-    expect(await outcome(createClientAction(client))).toBe("allowed");
+    expect(await outcome(createClientAction(client))).toMatch(/404/);
     expect(
       await outcome(adjustStockAction({ insumoId: insumo.id, op: "merma", qty: "1" })),
     ).toBe("allowed");

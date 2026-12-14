@@ -33,7 +33,7 @@ test.describe("RBAC — acceso por rutas", () => {
     });
   });
 
-  test("SUPERVISOR reaches Clientes but not Finanzas nor Pagos", { tag: "@e2e" }, async ({ asSupervisor: guest }) => {
+  test("SUPERVISOR sees only Calendario, Eventos and Insumos and gets 404 elsewhere", { tag: "@e2e" }, async ({ asSupervisor: guest }) => {
     const expected = ROUTE_ACCESS_BY_ROLE.supervisor;
 
     await test.step("Given a SUPERVISOR user on the dashboard", async () => {
@@ -49,19 +49,7 @@ test.describe("RBAC — acceso por rutas", () => {
       }
     });
 
-    await test.step("And Clientes opens", async () => {
-      const response = await guest.page.goto(Routes.CLIENTES);
-      expect(response?.status()).toBe(200);
-      await expect(guest.page.getByRole("heading", { name: "Clientes" })).toBeVisible();
-    });
-
-    await test.step("And clients can be edited but not deleted (cliente.eliminar is ADMIN only)", async () => {
-      // The admin flows in this suite create clients, so the list is never empty.
-      await expect(guest.page.getByRole("link", { name: "Editar" }).first()).toBeVisible();
-      await expect(guest.page.getByRole("button", { name: "Eliminar" })).toHaveCount(0);
-    });
-
-    await test.step("And admin-only screens answer 404", async () => {
+    await test.step("And every other screen answers 404", async () => {
       for (const route of expected.deniedRoutes) {
         const response = await guest.page.goto(route);
         expect(response?.status(), route).toBe(404);

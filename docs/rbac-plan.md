@@ -31,7 +31,7 @@ Tres, que es lo que el negocio realmente tiene. Más roles es complejidad sin de
 | Rol | Quién es | Idea central |
 |---|---|---|
 | `ADMIN` | Dueño/a del salón | Ve y hace todo, incluida la plata y los usuarios |
-| `SUPERVISOR` | Encargado/a de turno | Opera el salón y **autoriza** lo sensible, pero no toca la contabilidad ni crea usuarios |
+| `SUPERVISOR` | Encargado/a de turno | **Opera** los eventos confirmados (los inicia, carga y cierra consumos) y **autoriza** lo sensible. No arma ni vende eventos, no ve clientes ni catálogo, no cobra el saldo y no toca la contabilidad |
 | `PERSONAL` | Mozo, animador, cocina | Solo el evento del día: cargar consumos y cobrar invitados |
 
 **Regla de oro**: `PERSONAL` nunca ve **costos ni rentabilidad**. Sí ve los **precios de venta** de los insumos, porque los necesita para cobrarle a un invitado. Sin cuentas, sin pagos, sin ganancia.
@@ -124,19 +124,21 @@ Esto es trabajo real y toca auth entero: **es la fase más riesgosa del plan** y
 
 | Pantalla | ADMIN | SUPERVISOR | PERSONAL |
 |---|:--:|:--:|:--:|
-| `/calendario` | ✅ | ✅ | 👁️ |
-| `/eventos` (lista) | ✅ | ✅ | 👁️ solo los de hoy |
-| `/eventos/nuevo`, `/eventos/[id]/editar` | ✅ | ✅ | — |
-| `/eventos/[id]` (detalle) | ✅ | ✅ precio, cobrado y saldo; sin costos, ganancia ni movimientos | 👁️ sin bloque financiero |
+| `/calendario` | ✅ | 👁️ sin entrar a los eventos | 👁️ sin entrar a los eventos |
+| `/eventos` (lista) | ✅ | 👁️ "Próximos eventos": reservados, señados, pagados o en curso, de hoy en adelante | 👁️ "Eventos de hoy" (más los que ya están en curso) |
+| `/eventos/nuevo`, `/eventos/[id]/editar` | ✅ | — | — |
+| `/eventos/[id]` (detalle) | ✅ | 👁️ precio, cobrado y saldo; sin costos, ganancia ni movimientos; sin editar, cancelar ni cobrar | 👁️ sin bloque financiero |
 | `/eventos/[id]/consumos` | ✅ | ✅ | ✅ |
 | `/eventos/[id]/consumos/reporte` | ✅ | ✅ | 👁️ |
-| `/eventos/[id]/presupuesto` | ✅ | ✅ | — |
+| `/eventos/[id]/presupuesto` | ✅ | — | — |
+
+> Un evento fuera de lo que el rol puede ver (un presupuesto para el supervisor, un evento de otro día para el personal) responde 404 también por URL directa: detalle, consumos y reporte (`lib/events/visibility.ts`).
 
 ### Clientes
 
 | Pantalla | ADMIN | SUPERVISOR | PERSONAL |
 |---|:--:|:--:|:--:|
-| `/clientes` y subpantallas | ✅ | ✅ | — |
+| `/clientes` y subpantallas | ✅ | — | — |
 
 > Datos personales (DNI, teléfono, dirección). No hay razón para que el personal de piso los vea.
 
@@ -144,13 +146,13 @@ Esto es trabajo real y toca auth entero: **es la fase más riesgosa del plan** y
 
 | Pantalla | ADMIN | SUPERVISOR | PERSONAL |
 |---|:--:|:--:|:--:|
-| `/servicios`, `/tipos-evento` | ✅ | 👁️ sin costos; alta/edición solo ADMIN | — |
-| `/prestadores`, `/personal` | ✅ | 👁️ sin costos; alta/edición solo ADMIN | — |
+| `/servicios`, `/tipos-evento` | ✅ | — | — |
+| `/prestadores`, `/personal` | ✅ | — | — |
 | `/proveedores` | ✅ | — | — |
 | `/insumos` | ✅ | ✅ sin precios de compra | 👁️ solo stock |
 | `/compras` | ✅ | — | — |
 
-> El supervisor **ve** el catálogo (necesita saber qué servicios existen) pero no edita costos ni precios: eso mueve la rentabilidad.
+> El supervisor no arma eventos, así que no necesita el catálogo. Ve los insumos porque los consumos los descuentan del stock.
 
 ### Finanzas
 
@@ -179,14 +181,14 @@ Tres columnas de permiso: **libre** (el rol la ejecuta sin más), **con aprobaci
 
 | Acción | ADMIN | SUPERVISOR | PERSONAL | Aprobación |
 |---|:--:|:--:|:--:|---|
-| `createEventAction` | libre | libre | ✗ | — |
-| `updateEventAction` | libre | libre | ✗ | — |
-| `rescheduleEventAction` | libre | libre | ✗ | — |
-| Pasar a `SUSPENDIDO` (cancelar) | aprobación | aprobación | ✗ | **sí — hoy no existe** |
+| `createEventAction` | libre | ✗ | ✗ | — |
+| `updateEventAction` | libre | ✗ | ✗ | — |
+| `rescheduleEventAction` | libre | ✗ | ✗ | — |
+| Pasar a `SUSPENDIDO` (cancelar) | aprobación | ✗ | ✗ | sí |
 | `deleteEventAction` | aprobación | ✗ | ✗ | **sí — hoy no existe** |
-| `add/removeService`, `Provider`, `Staff`, `Bonificado` | libre | libre | ✗ | — |
+| `add/removeService`, `Provider`, `Staff`, `Bonificado` | libre | ✗ | ✗ | — |
 | `setProviderCostAction` | libre | ✗ | ✗ | — |
-| `setStaffActualAction` (horas reales) | libre | libre | ✗ | — |
+| `setStaffActualAction` (horas reales) | libre | ✗ (alimenta el costo de personal) | ✗ | — |
 
 ### Consumos (el turno del personal)
 
@@ -205,7 +207,7 @@ Tres columnas de permiso: **libre** (el rol la ejecuta sin más), **con aprobaci
 
 | Acción | ADMIN | SUPERVISOR | PERSONAL | Aprobación |
 |---|:--:|:--:|:--:|---|
-| `registrarCobroAction` | libre | libre | ✗ | — |
+| `registrarCobroAction` (saldo del evento) | libre | ✗ (por ahora solo ADMIN) | ✗ | — |
 | `pagarPrestadorAction`, `pagarPersonalAction`, `pagarCompraAction` | libre | ✗ | ✗ | — |
 | `anularPagoAction` | aprobación | ✗ | ✗ | sí — ya existe |
 
@@ -215,7 +217,7 @@ Tres columnas de permiso: **libre** (el rol la ejecuta sin más), **con aprobaci
 |---|:--:|:--:|:--:|---|
 | `create/update` de servicios, tipos, prestadores, personal | libre | ✗ | ✗ | — |
 | `delete*` de catálogo | aprobación | ✗ | ✗ | **sí — hoy no existe** |
-| `create/update/quickCreate` cliente | libre | libre | ✗ | — |
+| `create/update/quickCreate` cliente | libre | ✗ | ✗ | — |
 | `deleteClientAction` | aprobación | ✗ | ✗ | **sí — hoy no existe** |
 | `create/updateInsumoAction` | libre | ✗ | ✗ | — |
 | `adjustStockAction` (ajuste/merma) | libre | libre | ✗ | — |
@@ -347,3 +349,4 @@ Diez PRs en cuatro olas, contra uno secuencial. El ahorro real está en las olas
 2. **Aprobación por código personal**, uno por supervisor — no por credencial de login. El evento queda a cargo del supervisor que lo inició; otro supervisor puede autorizar con **usuario + su código**, sin que el evento cambie de dueño, y la auditoría registra quién aprobó.
 3. **`PERSONAL` ve precios de venta** de insumos (los necesita para cobrar invitados). No ve costos ni rentabilidad.
 4. **Ejecución en olas paralelas** con un agente por fase y worktrees aislados (§8).
+5. **El supervisor opera, no vende** (decisión del dueño, dic-2026): sin clientes, catálogo, alta/edición/cancelación de eventos ni cobro del saldo; ve los eventos confirmados de hoy en adelante y el calendario sin entrar a los eventos.

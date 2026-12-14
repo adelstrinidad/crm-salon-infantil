@@ -12,16 +12,8 @@ function hiddenFrom(visible: readonly NavLabel[]): NavLabel[] {
 
 const PERSONAL_NAV = [NavLabel.CALENDARIO, NavLabel.EVENTOS, NavLabel.INSUMOS] as const;
 
-const SUPERVISOR_NAV = [
-  NavLabel.CALENDARIO,
-  NavLabel.EVENTOS,
-  NavLabel.CLIENTES,
-  NavLabel.SERVICIOS,
-  NavLabel.TIPOS_EVENTO,
-  NavLabel.PRESTADORES,
-  NavLabel.PERSONAL,
-  NavLabel.INSUMOS,
-] as const;
+// The supervisor runs the day's events: no clients, no catalog, no sales.
+const SUPERVISOR_NAV = [NavLabel.CALENDARIO, NavLabel.EVENTOS, NavLabel.INSUMOS] as const;
 
 export const ROUTE_ACCESS_BY_ROLE = {
   personal: {
@@ -39,7 +31,9 @@ export const ROUTE_ACCESS_BY_ROLE = {
       Routes.REPORTES,
       Routes.USUARIOS,
       Routes.AUDITORIA,
-      Routes.SERVICIOS_NUEVO, // the catalog is read-only for the supervisor
+      Routes.CLIENTES, // clients, the catalog and building events are the owner's
+      Routes.SERVICIOS,
+      Routes.EVENTOS_NUEVO,
     ],
   },
   admin: {

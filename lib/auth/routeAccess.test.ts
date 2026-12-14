@@ -3,7 +3,6 @@ import { canAccessRoute, allowedRolesFor } from "./routeAccess";
 import { USER_ROLES, type UserRole } from "./roles";
 
 const ALL: UserRole[] = ["ADMIN", "SUPERVISOR", "PERSONAL"];
-const ADMIN_AND_SUPERVISOR: UserRole[] = ["ADMIN", "SUPERVISOR"];
 const ADMIN_ONLY: UserRole[] = ["ADMIN"];
 
 // Every role must get exactly the expected answer — checking only the allowed
@@ -39,9 +38,8 @@ describe("canAccessRoute — screen matrix (docs/rbac-plan.md §4)", () => {
     "/tipos-evento",
     "/prestadores",
     "/personal",
-  ])("%s is open to ADMIN and SUPERVISOR only", (path) => expectAccess(path, ADMIN_AND_SUPERVISOR));
-
-  it.each([
+    // building and selling events, clients and the catalog: the supervisor
+    // only runs the day's events
     "/proveedores",
     "/proveedores/cm123/editar",
     "/compras",
@@ -83,8 +81,8 @@ describe("canAccessRoute — matching rules", () => {
   });
 
   it("ignores trailing and doubled slashes", () => {
-    expectAccess("/clientes/", ADMIN_AND_SUPERVISOR);
-    expectAccess("/eventos/cm123/editar/", ADMIN_AND_SUPERVISOR);
+    expectAccess("/clientes/", ADMIN_ONLY);
+    expectAccess("/eventos/cm123/editar/", ADMIN_ONLY);
     expectAccess("//reportes", ADMIN_ONLY);
     expectAccess("/calendario/", ALL);
   });
@@ -103,12 +101,12 @@ describe("canAccessRoute — matching rules", () => {
 
   it("prefers a static segment over a dynamic one at the same depth", () => {
     // `/eventos/nuevo` must not fall back to the all-roles `/eventos` subtree.
-    expectAccess("/eventos/nuevo", ADMIN_AND_SUPERVISOR);
-    expectAccess("/eventos/nuevo/", ADMIN_AND_SUPERVISOR);
+    expectAccess("/eventos/nuevo", ADMIN_ONLY);
+    expectAccess("/eventos/nuevo/", ADMIN_ONLY);
   });
 
   it("accepts a route pattern as well as a concrete path", () => {
-    expectAccess("/eventos/[id]/editar", ADMIN_AND_SUPERVISOR);
+    expectAccess("/eventos/[id]/editar", ADMIN_ONLY);
     expectAccess("/eventos/[id]/consumos", ALL);
   });
 });

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getEvent } from "@/lib/events/eventService";
+import { requireSession } from "@/lib/auth/session";
+import { canSeeEvent, eventScopeFor } from "@/lib/events/visibility";
 import { getEventConsumos, getRemovedConsumos } from "@/lib/consumos/consumoService";
 import { splitConsumosByPayer } from "@/lib/consumos/calc";
 import { removalReasonLabel } from "@/lib/consumos/removalReasons";
@@ -22,6 +24,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function ConsumosPage({ params }: Props) {
   const { id } = await params;
+  const user = await requireSession();
 
   const [event, consumos, removed, insumos, accounts] = await Promise.all([
     getEvent(id).catch(() => null),
@@ -30,7 +33,7 @@ export default async function ConsumosPage({ params }: Props) {
     listInsumos(),
     listAccounts(),
   ]);
-  if (!event) return notFound();
+  if (!event || !canSeeEvent(eventScopeFor(user.role), event, new Date())) return notFound();
 
   const open = event.consumosStartedAt != null && event.consumosClosedAt == null;
   const { invitados } = splitConsumosByPayer(consumos);
