@@ -35,9 +35,12 @@ type Props = {
   eventId: string;
   lines: StaffLine[];
   available: AvailableStaff[];
+  // Costs and margins are the owner's ("ver.costos"). When false the page also
+  // sends no cost data at all, so hiding here is just the matching layout.
+  showCosts?: boolean;
 };
 
-export function EventStaffPicker({ eventId, lines, available }: Props) {
+export function EventStaffPicker({ eventId, lines, available, showCosts = true }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [pendingMinutes, setPendingMinutes] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -124,7 +127,7 @@ export function EventStaffPicker({ eventId, lines, available }: Props) {
                       )}
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-medium whitespace-nowrap">{formatMoney(cost)}</span>
+                      {showCosts && <span className="font-medium whitespace-nowrap">{formatMoney(cost)}</span>}
                       <button
                         type="button"
                         onClick={() => run(() => removeStaffAction(eventId, l.staffId))}
@@ -219,10 +222,12 @@ export function EventStaffPicker({ eventId, lines, available }: Props) {
               );
             })}
           </ul>
+          {showCosts && (
           <div className="flex justify-between border-t pt-2 text-sm font-medium">
             <span>Total personal</span>
             <span>{formatMoney(totalCost)}</span>
           </div>
+          )}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">Sin personal asignado.</p>

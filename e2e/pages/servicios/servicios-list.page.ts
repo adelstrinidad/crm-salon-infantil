@@ -11,6 +11,9 @@ export class ServiciosListPage {
   get newButton(): Locator {
     return this.page.getByRole("link", { name: "Nuevo servicio" });
   }
+  get costColumnHeader(): Locator {
+    return this.page.getByRole("columnheader", { name: "Costo", exact: true });
+  }
   get searchInput(): Locator {
     return this.page.getByPlaceholder("Nombre o descripción…");
   }

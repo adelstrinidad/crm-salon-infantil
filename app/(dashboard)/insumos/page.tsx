@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import { DeleteInsumoButton } from "./DeleteInsumoButton";
 import type { Insumo } from "@/app/generated/prisma/client";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -31,6 +33,10 @@ const isLow = (i: Insumo) => i.stockQty <= i.minStock;
 
 export default async function InsumosPage({ searchParams }: Props) {
   const params = await searchParams;
+  const user = await requireSession();
+  // Everyone sees stock and the sale price; creating, editing and deleting
+  // insumos is the owner's. UX only — the actions and screens are guarded too.
+  const canManage = canRole(user.role, "insumo.editar");
   const pageParams = parsePage(params.page, 15);
   const sort = params.sort || DEFAULT_INSUMO_SORT;
   const lowStock = params.estado === "bajo";
@@ -52,10 +58,12 @@ export default async function InsumosPage({ searchParams }: Props) {
       <PageHeader
         title="Insumos"
         action={
-          <Link href="/insumos/nuevo" className={cn(buttonVariants())}>
+          canManage ? (
+            <Link href="/insumos/nuevo" className={cn(buttonVariants())}>
             <Plus className="size-4" />
             Nuevo insumo
           </Link>
+          ) : undefined
         }
       />
 
@@ -108,12 +116,12 @@ export default async function InsumosPage({ searchParams }: Props) {
               <Link href="/insumos" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canManage ? (
               <Link href="/insumos/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo insumo
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -160,13 +168,15 @@ export default async function InsumosPage({ searchParams }: Props) {
                         >
                           Ver
                         </Link>
-                        <Link
+                        {canManage && (
+<Link
                           href={`/insumos/${i.id}/editar`}
                           className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                         >
                           Editar
                         </Link>
-                        <DeleteInsumoButton id={i.id} />
+)}
+                        {canManage && <DeleteInsumoButton id={i.id} />}
                       </div>
                     </td>
                   </tr>
@@ -207,13 +217,15 @@ export default async function InsumosPage({ searchParams }: Props) {
                   >
                     Ver
                   </Link>
-                  <Link
+                  {canManage && (
+<Link
                     href={`/insumos/${i.id}/editar`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                   >
                     Editar
                   </Link>
-                  <DeleteInsumoButton id={i.id} />
+)}
+                  {canManage && <DeleteInsumoButton id={i.id} />}
                 </div>
               </li>
             ))}

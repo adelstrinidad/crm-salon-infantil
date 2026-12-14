@@ -31,9 +31,12 @@ type Props = {
   eventId: string;
   lines: ProviderLine[];
   available: AvailableProvider[];
+  // Costs and margins are the owner's ("ver.costos"). When false the page also
+  // sends no cost data at all, so hiding here is just the matching layout.
+  showCosts?: boolean;
 };
 
-export function EventProviderPicker({ eventId, lines, available }: Props) {
+export function EventProviderPicker({ eventId, lines, available, showCosts = true }: Props) {
   const [selectedId, setSelectedId] = useState("");
   // Cost (pesos) for the provider being added.
   const [pendingCost, setPendingCost] = useState("");
@@ -88,11 +91,13 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
   return (
     <div className="space-y-4">
       <SectionTitle>Prestadores del evento</SectionTitle>
+      {showCosts && (
       <p className="text-sm text-muted-foreground">
         El costo es por evento: al elegir el prestador se precarga su costo de catálogo y podés
         ajustarlo si varía (ej. catering). Es obligatorio — si es gratis para este evento poné 0,
         no lo dejes vacío. Este monto es lo que figura a pagar en los reportes.
       </p>
+      )}
 
       {error && <p className="text-sm text-destructive font-medium">{error}</p>}
 
@@ -102,7 +107,7 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
             <tr className="border-b text-left">
               <th className="py-1 pr-4">Nombre</th>
               <th className="py-1 pr-4">Rol</th>
-              <th className="py-1 pr-4">Costo (por evento)</th>
+              {showCosts && <th className="py-1 pr-4">Costo (por evento)</th>}
               <th className="py-1"></th>
             </tr>
           </thead>
@@ -115,6 +120,7 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
                 <tr key={l.providerId} className="border-b">
                   <td className="py-1 pr-4">{l.provider.name}</td>
                   <td className="py-1 pr-4 text-muted-foreground">{l.provider.role ?? "—"}</td>
+                  {showCosts && (
                   <td className="py-1 pr-4">
                     {editing ? (
                       <div className="flex items-center gap-1">
@@ -171,6 +177,7 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
                       </div>
                     )}
                   </td>
+                  )}
                   <td className="py-1">
                     <button
                       type="button"
@@ -184,11 +191,13 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
                 </tr>
               );
             })}
+            {showCosts && (
             <tr className="font-medium">
               <td colSpan={2} className="pt-2">Total prestadores</td>
               <td className="pt-2">{formatMoney(totalCost)}</td>
               <td />
             </tr>
+            )}
           </tbody>
         </table>
       ) : (
@@ -223,6 +232,7 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
               </SelectContent>
             </Select>
           </div>
+          {showCosts && (
           <div className="space-y-1">
             <label className="mb-1 block text-sm font-medium">Costo</label>
             <Input
@@ -237,16 +247,22 @@ export function EventProviderPicker({ eventId, lines, available }: Props) {
               onChange={(e) => setPendingCost(e.target.value)}
             />
           </div>
+          )}
           <Button
             type="button"
-            disabled={busy || !selectedId || invalidCost(pendingCost)}
+            disabled={busy || !selectedId || (showCosts && invalidCost(pendingCost))}
             onClick={() => {
-              if (invalidCost(pendingCost)) {
+              if (showCosts && invalidCost(pendingCost)) {
                 setError("El costo es obligatorio (poné 0 si es gratis)");
                 return;
               }
               run(async () => {
-                const res = await addProviderAction(eventId, selectedId, parsePesosToCents(pendingCost));
+                // Without cost access the server snapshots the catalog cost.
+                const res = await addProviderAction(
+                  eventId,
+                  selectedId,
+                  showCosts ? parsePesosToCents(pendingCost) : undefined,
+                );
                 if (res.ok) {
                   setSelectedId("");
                   setPendingCost("");

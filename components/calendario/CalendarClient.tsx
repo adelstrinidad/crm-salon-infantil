@@ -150,6 +150,10 @@ type Props = {
   events: RawEvent[];
   holidays?: Holiday[];
   defaultDateMs: number;
+  // Floor staff look at the calendar; creating and rescheduling are for
+  // managers (evento.crear / evento.reprogramar, enforced server-side too).
+  canCreate?: boolean;
+  canReschedule?: boolean;
 };
 
 const DnDCalendar = withDragAndDrop<CalendarEvent, object>(Calendar);
@@ -160,7 +164,13 @@ function toDatetimeLocal(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function CalendarClient({ events, holidays = [], defaultDateMs }: Props) {
+export function CalendarClient({
+  events,
+  holidays = [],
+  defaultDateMs,
+  canCreate = true,
+  canReschedule = true,
+}: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>(Views.MONTH);
   const [date, setDate] = useState(() => new Date(defaultDateMs));
@@ -490,9 +500,11 @@ export function CalendarClient({ events, holidays = [], defaultDateMs }: Props) 
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
         <h1 className="font-heading text-2xl font-medium">Calendario</h1>
-        <Link href="/eventos/nuevo" className={buttonVariants({ size: "sm" })}>
-          <Plus className="size-4" /> Nuevo evento
-        </Link>
+        {canCreate && (
+          <Link href="/eventos/nuevo" className={buttonVariants({ size: "sm" })}>
+            <Plus className="size-4" /> Nuevo evento
+          </Link>
+        )}
       </div>
 
       {/* Legend = state filter. Click a tag to show/hide that state. */}
@@ -601,12 +613,12 @@ export function CalendarClient({ events, holidays = [], defaultDateMs }: Props) 
           onNavigate={handleNavigate}
           onDrillDown={handleDrillDown}
           onSelectEvent={handleSelectEvent}
-          onSelectSlot={handleSelectSlot}
-          onEventDrop={handleReschedule}
-          onEventResize={handleReschedule}
-          draggableAccessor={(e) => !(e as CalendarEvent).isHoliday}
-          selectable
-          resizable
+          onSelectSlot={canCreate ? handleSelectSlot : undefined}
+          onEventDrop={canReschedule ? handleReschedule : undefined}
+          onEventResize={canReschedule ? handleReschedule : undefined}
+          draggableAccessor={(e) => canReschedule && !(e as CalendarEvent).isHoliday}
+          selectable={canCreate}
+          resizable={canReschedule}
           popup
           eventPropGetter={eventStyleGetter}
           dayPropGetter={dayStyleGetter}

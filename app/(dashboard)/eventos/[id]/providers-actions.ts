@@ -7,6 +7,7 @@ import {
   setProviderCost,
 } from "@/lib/events/eventProviderLines";
 import { requirePermission } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -28,12 +29,15 @@ export async function addProviderAction(
   providerId: string,
   cost?: number,
 ): Promise<ActionResult> {
-  await requirePermission("evento.lineas");
-  if (cost !== undefined) {
-    const err = validateCost(cost);
+  const user = await requirePermission("evento.lineas");
+  // Setting a per-event cost is the owner's (evento.costoPrestador). Anyone
+  // else adds the provider at its catalog cost, whatever the client sent.
+  const ownCost = canRole(user.role, "evento.costoPrestador") ? cost : undefined;
+  if (ownCost !== undefined) {
+    const err = validateCost(ownCost);
     if (err) return { ok: false, error: err };
   }
-  await addProviderToEvent(eventId, providerId, cost);
+  await addProviderToEvent(eventId, providerId, ownCost);
   revalidateEvent(eventId);
   return { ok: true };
 }

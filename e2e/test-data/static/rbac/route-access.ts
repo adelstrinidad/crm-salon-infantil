@@ -21,7 +21,6 @@ const SUPERVISOR_NAV = [
   NavLabel.PRESTADORES,
   NavLabel.PERSONAL,
   NavLabel.INSUMOS,
-  NavLabel.MOVIMIENTOS,
 ] as const;
 
 export const ROUTE_ACCESS_BY_ROLE = {
@@ -33,7 +32,15 @@ export const ROUTE_ACCESS_BY_ROLE = {
   supervisor: {
     visibleNav: SUPERVISOR_NAV,
     hiddenNav: hiddenFrom(SUPERVISOR_NAV),
-    deniedRoutes: [Routes.FINANZAS, Routes.PAGOS_PRESTADORES, Routes.REPORTES, Routes.USUARIOS, Routes.AUDITORIA],
+    deniedRoutes: [
+      Routes.FINANZAS,
+      Routes.MOVIMIENTOS, // the "zona contable" is the owner's
+      Routes.PAGOS_PRESTADORES,
+      Routes.REPORTES,
+      Routes.USUARIOS,
+      Routes.AUDITORIA,
+      Routes.SERVICIOS_NUEVO, // the catalog is read-only for the supervisor
+    ],
   },
   admin: {
     visibleNav: ALL_NAV,

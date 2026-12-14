@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import { DeleteStaffButton } from "./DeleteStaffButton";
 import type { Staff } from "@/app/generated/prisma/client";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -37,6 +39,11 @@ function ActiveBadge({ active }: { active: boolean }) {
 
 export default async function PersonalPage({ searchParams }: Props) {
   const params = await searchParams;
+  const user = await requireSession();
+  // The supervisor reads the catalog; creating, editing, deleting and its costs
+  // are the owner's. UX only — the actions and edit screens are guarded too.
+  const canManage = canRole(user.role, "catalogo.editar");
+  const seesCosts = canRole(user.role, "ver.costos");
   const pageParams = parsePage(params.page, 15);
   const sort = params.sort || DEFAULT_STAFF_SORT;
 
@@ -59,10 +66,12 @@ export default async function PersonalPage({ searchParams }: Props) {
       <PageHeader
         title="Personal"
         action={
-          <Link href="/personal/nuevo" className={cn(buttonVariants())}>
+          canManage ? (
+            <Link href="/personal/nuevo" className={cn(buttonVariants())}>
             <Plus className="size-4" />
             Nuevo empleado
           </Link>
+          ) : undefined
         }
       />
 
@@ -106,12 +115,12 @@ export default async function PersonalPage({ searchParams }: Props) {
               <Link href="/personal" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canManage ? (
               <Link href="/personal/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo empleado
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -123,9 +132,9 @@ export default async function PersonalPage({ searchParams }: Props) {
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Nombre</th>
                   <th className="px-4 py-3 text-left font-medium">Rol</th>
-                  <th className="px-4 py-3 text-left font-medium">Costo/hora</th>
+                  {seesCosts && <th className="px-4 py-3 text-left font-medium">Costo/hora</th>}
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  {canManage && <th className="px-4 py-3 text-right font-medium">Acciones</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -133,13 +142,16 @@ export default async function PersonalPage({ searchParams }: Props) {
                   <tr key={s.id} className="hover:bg-muted/40 transition-colors">
                     <td className="px-4 py-3 font-medium">{s.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{s.role ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                    {seesCosts && (
+<td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {formatMoney(s.hourlyRate)}
                     </td>
+)}
                     <td className="px-4 py-3">
                       <ActiveBadge active={s.active} />
                     </td>
-                    <td className="px-4 py-3">
+                    {canManage && (
+<td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/personal/${s.id}/editar`}
@@ -150,6 +162,7 @@ export default async function PersonalPage({ searchParams }: Props) {
                         <DeleteStaffButton id={s.id} />
                       </div>
                     </td>
+)}
                   </tr>
                 ))}
               </tbody>
@@ -168,11 +181,12 @@ export default async function PersonalPage({ searchParams }: Props) {
                     </p>
                     <div className="mt-2 flex items-center gap-2">
                       <ActiveBadge active={s.active} />
-                      <span className="text-sm font-medium">{formatMoney(s.hourlyRate)}/h</span>
+                      {seesCosts && <span className="text-sm font-medium">{formatMoney(s.hourlyRate)}/h</span>}
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
+                {canManage && (
+<div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
                   <Link
                     href={`/personal/${s.id}/editar`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -181,6 +195,7 @@ export default async function PersonalPage({ searchParams }: Props) {
                   </Link>
                   <DeleteStaffButton id={s.id} />
                 </div>
+)}
               </li>
             ))}
           </ul>

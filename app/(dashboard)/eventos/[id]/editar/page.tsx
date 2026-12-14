@@ -19,6 +19,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Money } from "@/components/ui/money";
 import Link from "next/link";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -30,6 +32,11 @@ function toDatetimeLocal(date: Date): string {
 
 export default async function EditarEventoPage({ params }: Props) {
   const { id } = await params;
+  const user = await requireSession();
+  // Costs are the owner's ("ver.costos"). For anyone else they are zeroed
+  // before reaching the client — not just hidden — so they never travel in
+  // the page payload. The pickers then don't render cost columns at all.
+  const seesCosts = canRole(user.role, "ver.costos");
   const [event, allServices, allProviders, allStaff, allEventTypes, allClients] =
     await Promise.all([
       getEventWithAll(id).catch(() => null),
@@ -40,6 +47,22 @@ export default async function EditarEventoPage({ params }: Props) {
       listClients(),
     ]);
   if (!event) return notFound();
+
+  const services = seesCosts ? allServices : allServices.map((s) => ({ ...s, cost: 0 }));
+  const providers = seesCosts ? allProviders : allProviders.map((p) => ({ ...p, cost: 0 }));
+  const staff = seesCosts ? allStaff : allStaff.map((s) => ({ ...s, hourlyRate: 0 }));
+  const serviceLines = seesCosts
+    ? event.services
+    : event.services.map((l) => ({ ...l, service: { ...l.service, cost: 0 } }));
+  const providerLines = seesCosts
+    ? event.providers
+    : event.providers.map((l) => ({ ...l, cost: 0, provider: { ...l.provider, cost: 0 } }));
+  const bonificadoLines = seesCosts
+    ? event.bonificados
+    : event.bonificados.map((l) => ({ ...l, service: { ...l.service, cost: 0 } }));
+  const staffLines = seesCosts
+    ? event.staff
+    : event.staff.map((l) => ({ ...l, staff: { ...l.staff, hourlyRate: 0 } }));
 
   // Edit page only needs a light live preview of the package price/profit while
   // composing (the full breakdown lives on the detail page's "Contabilidad").
@@ -86,40 +109,44 @@ export default async function EditarEventoPage({ params }: Props) {
       {/* Anchor ids + scroll-margin let the detail-page "Agregar …" CTAs deep
           link straight to the right picker (e.g. /editar#prestadores). */}
       <div id="servicios" className="scroll-mt-6">
-        <EventServicePicker eventId={id} lines={event.services} available={allServices} />
+        <EventServicePicker eventId={id} lines={serviceLines} available={services} showCosts={seesCosts} />
       </div>
 
       <hr />
 
       <div id="prestadores" className="scroll-mt-6">
-        <EventProviderPicker eventId={id} lines={event.providers} available={allProviders} />
+        <EventProviderPicker eventId={id} lines={providerLines} available={providers} showCosts={seesCosts} />
       </div>
 
       <hr />
 
       <div id="personal" className="scroll-mt-6">
-        <EventStaffPicker eventId={id} lines={event.staff} available={allStaff} />
+        <EventStaffPicker eventId={id} lines={staffLines} available={staff} showCosts={seesCosts} />
       </div>
 
       <hr />
 
-      <EventBonificadoPicker eventId={id} lines={event.bonificados} available={allServices} />
+      <EventBonificadoPicker eventId={id} lines={bonificadoLines} available={services} />
 
       <hr />
 
       <div className="space-y-2 text-sm">
         <SectionTitle>Resumen del paquete</SectionTitle>
         <p className="text-xs text-muted-foreground max-w-sm">
-          Vista rápida del precio y la ganancia mientras armás el evento. El detalle
+          Vista rápida del precio{seesCosts ? " y la ganancia" : ""} mientras armás el evento. El detalle
           completo y los consumos del evento se ven en la página del evento.
         </p>
         <div className="grid grid-cols-2 gap-1 max-w-xs pt-1">
           <span className="text-muted-foreground font-medium">Precio total</span>
           <span className="font-medium">{formatMoney(subtotal)}</span>
-          <span className="text-muted-foreground font-medium">Ganancia estimada</span>
-          <Money value={profit} signed className="font-medium">
-            {formatMoney(profit)}
-          </Money>
+          {seesCosts && (
+            <>
+              <span className="text-muted-foreground font-medium">Ganancia estimada</span>
+              <Money value={profit} signed className="font-medium">
+                {formatMoney(profit)}
+              </Money>
+            </>
+          )}
         </div>
       </div>
 

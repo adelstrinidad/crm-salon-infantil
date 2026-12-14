@@ -19,6 +19,7 @@ import { DeleteButton } from "./DeleteButton";
 import { requireSession } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
+import { dayBounds } from "@/lib/events/today";
 
 function StaffPendingBadge() {
   return (
@@ -48,8 +49,13 @@ function fmtDate(d: Date) {
 
 export default async function EventosPage({ searchParams }: Props) {
   const user = await requireSession();
-  // UX only — deleteEventAction enforces the same permission server-side.
+  // What this role sees and may do. UX only — every action is guarded
+  // server-side; the "today only" scope is applied in the query itself.
   const canDelete = canRole(user.role, "evento.eliminar");
+  const canCreate = canRole(user.role, "evento.crear");
+  const canEdit = canRole(user.role, "evento.editar");
+  const seesPrices = canRole(user.role, "ver.precios");
+  const onlyToday = !canRole(user.role, "ver.todosLosEventos");
   const params = await searchParams;
   const pageParams = parsePage(params.page, 15);
 
@@ -64,6 +70,7 @@ export default async function EventosPage({ searchParams }: Props) {
       eventType: params.eventType || undefined,
       from,
       to,
+      activeDuring: onlyToday ? dayBounds(new Date()) : undefined,
       sort,
       skip: pageParams.skip,
       take: pageParams.take,
@@ -90,12 +97,14 @@ export default async function EventosPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Eventos"
+        title={onlyToday ? "Eventos de hoy" : "Eventos"}
         action={
-          <Link href="/eventos/nuevo" className={cn(buttonVariants())}>
-            <Plus className="size-4" />
-            Nuevo evento
-          </Link>
+          canCreate ? (
+            <Link href="/eventos/nuevo" className={cn(buttonVariants())}>
+              <Plus className="size-4" />
+              Nuevo evento
+            </Link>
+          ) : undefined
         }
       />
 
@@ -135,14 +144,18 @@ export default async function EventosPage({ searchParams }: Props) {
               options={eventTypes.map((t) => ({ value: t.name, label: t.name }))}
             />
           </div>
-          <div className="space-y-1 w-full sm:w-40">
-            <label className="text-sm font-medium">Desde</label>
-            <Input type="date" name="from" defaultValue={params.from ?? ""} />
-          </div>
-          <div className="space-y-1 w-full sm:w-40">
-            <label className="text-sm font-medium">Hasta</label>
-            <Input type="date" name="to" defaultValue={params.to ?? ""} />
-          </div>
+          {!onlyToday && (
+            <>
+              <div className="space-y-1 w-full sm:w-40">
+                <label className="text-sm font-medium">Desde</label>
+                <Input type="date" name="from" defaultValue={params.from ?? ""} />
+              </div>
+              <div className="space-y-1 w-full sm:w-40">
+                <label className="text-sm font-medium">Hasta</label>
+                <Input type="date" name="to" defaultValue={params.to ?? ""} />
+              </div>
+            </>
+          )}
           <div className="space-y-1 w-full sm:w-52">
             <label className="text-sm font-medium">Ordenar por</label>
             <SortSelect name="sort" defaultValue={sort} options={EVENT_SORT_OPTIONS} />
@@ -168,12 +181,12 @@ export default async function EventosPage({ searchParams }: Props) {
               <Link href="/eventos" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canCreate ? (
               <Link href="/eventos/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo evento
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -188,8 +201,8 @@ export default async function EventosPage({ searchParams }: Props) {
                   <th className="px-4 py-3 text-left font-medium">Cliente</th>
                   <th className="px-4 py-3 text-left font-medium">Inicio</th>
                   <th className="px-4 py-3 text-left font-medium">Estado</th>
-                  <th className="px-4 py-3 text-left font-medium">Precio</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  {seesPrices && <th className="px-4 py-3 text-left font-medium">Precio</th>}
+                  {canEdit && <th className="px-4 py-3 text-right font-medium">Acciones</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -211,9 +224,12 @@ export default async function EventosPage({ searchParams }: Props) {
                         {isStaffPending(event) && <StaffPendingBadge />}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {formatMoney(event.totalPrice)}
-                    </td>
+                    {seesPrices && (
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                        {formatMoney(event.totalPrice)}
+                      </td>
+                    )}
+                    {canEdit && (
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Link
@@ -225,6 +241,7 @@ export default async function EventosPage({ searchParams }: Props) {
                         {canDelete && <DeleteButton id={event.id} name={event.name} />}
                       </div>
                     </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -250,12 +267,13 @@ export default async function EventosPage({ searchParams }: Props) {
                     <p className="mt-1 text-xs text-muted-foreground">{fmtDate(event.startAt)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <StatusBadge state={event.state} />
-                      <span className="text-sm font-medium">{formatMoney(event.totalPrice)}</span>
+                      {seesPrices && <span className="text-sm font-medium">{formatMoney(event.totalPrice)}</span>}
                       {isStaffPending(event) && <StaffPendingBadge />}
                     </div>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground mt-1" />
                 </Link>
+                {canEdit && (
                 <div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
                   <Link
                     href={`/eventos/${event.id}/editar`}
@@ -265,6 +283,7 @@ export default async function EventosPage({ searchParams }: Props) {
                   </Link>
                   {canDelete && <DeleteButton id={event.id} name={event.name} />}
                 </div>
+                )}
               </li>
             ))}
           </ul>

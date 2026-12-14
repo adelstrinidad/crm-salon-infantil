@@ -1,6 +1,6 @@
 # Plan: control de acceso por roles (RBAC)
 
-**Estado**: completo — F0 a F6 implementadas. Pendiente fuera del plan: pantallas de solo lectura (👁️) por rol
+**Estado**: completo — F0 a F6 implementadas, más las vistas de solo lectura (👁️) por rol
 **Alcance**: 44 pantallas, 57 server actions
 **Fecha**: 2026-09-17
 
@@ -127,7 +127,7 @@ Esto es trabajo real y toca auth entero: **es la fase más riesgosa del plan** y
 | `/calendario` | ✅ | ✅ | 👁️ |
 | `/eventos` (lista) | ✅ | ✅ | 👁️ solo los de hoy |
 | `/eventos/nuevo`, `/eventos/[id]/editar` | ✅ | ✅ | — |
-| `/eventos/[id]` (detalle) | ✅ | ✅ | 👁️ sin bloque financiero |
+| `/eventos/[id]` (detalle) | ✅ | ✅ precio, cobrado y saldo; sin costos, ganancia ni movimientos | 👁️ sin bloque financiero |
 | `/eventos/[id]/consumos` | ✅ | ✅ | ✅ |
 | `/eventos/[id]/consumos/reporte` | ✅ | ✅ | 👁️ |
 | `/eventos/[id]/presupuesto` | ✅ | ✅ | — |
@@ -144,8 +144,8 @@ Esto es trabajo real y toca auth entero: **es la fase más riesgosa del plan** y
 
 | Pantalla | ADMIN | SUPERVISOR | PERSONAL |
 |---|:--:|:--:|:--:|
-| `/servicios`, `/tipos-evento` | ✅ | 👁️ | — |
-| `/prestadores`, `/personal` | ✅ | 👁️ | — |
+| `/servicios`, `/tipos-evento` | ✅ | 👁️ sin costos; alta/edición solo ADMIN | — |
+| `/prestadores`, `/personal` | ✅ | 👁️ sin costos; alta/edición solo ADMIN | — |
 | `/proveedores` | ✅ | — | — |
 | `/insumos` | ✅ | ✅ sin precios de compra | 👁️ solo stock |
 | `/compras` | ✅ | — | — |
@@ -157,7 +157,7 @@ Esto es trabajo real y toca auth entero: **es la fase más riesgosa del plan** y
 | Pantalla | ADMIN | SUPERVISOR | PERSONAL |
 |---|:--:|:--:|:--:|
 | `/finanzas` (cuentas) | ✅ | — | — |
-| `/finanzas/movimientos` | ✅ | 👁️ solo los de sus eventos | — |
+| `/finanzas/movimientos` | ✅ | — (zona contable: solo ADMIN) | — |
 | `/pagos/*` | ✅ | — | — |
 | `/reportes` | ✅ | — | — |
 

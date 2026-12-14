@@ -4,12 +4,11 @@
 //
 // `roles`    — the roles allowed to run the action at all.
 // `approval` — the action additionally needs a supervisor/admin approval code.
-//              Metadata only here: requirePermission() checks the role, and the
-//              code itself is verified inside the action (verifyApprovalCode).
+//              Checked by requireApprovedPermission(), or by verifyApprovalCode
+//              where the code travels in the operation's own schema.
 //
-// Rows marked "not wired yet" describe actions §5 plans but that are not
-// enforced (or do not exist) today; they live here so the matrix stays in one
-// place for the later phases that implement them.
+// The "ver.*" keys are views, not actions: pages use canRole() with them to
+// decide what to show. Hiding is UX — the actions stay guarded server-side.
 import type { UserRole } from "./roles";
 
 export type Permission = {
@@ -26,8 +25,8 @@ export const PERMISSIONS = {
   "evento.crear": { roles: MANAGERS, approval: false },
   "evento.editar": { roles: MANAGERS, approval: false },
   "evento.reprogramar": { roles: MANAGERS, approval: false },
-  "evento.cancelar": { roles: MANAGERS, approval: true }, // not wired yet (→ SUSPENDIDO)
-  "evento.eliminar": { roles: ADMIN_ONLY, approval: true }, // approval not wired yet
+  "evento.cancelar": { roles: MANAGERS, approval: true }, // → SUSPENDIDO, with a reason
+  "evento.eliminar": { roles: ADMIN_ONLY, approval: true },
   // add/remove of services, providers, staff and bonificados on an event
   "evento.lineas": { roles: MANAGERS, approval: false },
   "evento.costoPrestador": { roles: ADMIN_ONLY, approval: false },
@@ -51,9 +50,9 @@ export const PERMISSIONS = {
 
   // Catálogo (servicios, tipos de evento, prestadores, personal), clientes, stock
   "catalogo.editar": { roles: ADMIN_ONLY, approval: false },
-  "catalogo.eliminar": { roles: ADMIN_ONLY, approval: true }, // approval not wired yet
+  "catalogo.eliminar": { roles: ADMIN_ONLY, approval: true },
   "cliente.editar": { roles: MANAGERS, approval: false }, // create/update/quickCreate
-  "cliente.eliminar": { roles: ADMIN_ONLY, approval: true }, // approval not wired yet
+  "cliente.eliminar": { roles: ADMIN_ONLY, approval: true },
   "insumo.editar": { roles: ADMIN_ONLY, approval: false },
   "stock.ajustar": { roles: MANAGERS, approval: false },
   "compra.gestionar": { roles: ADMIN_ONLY, approval: false }, // create/update/delete
@@ -61,8 +60,18 @@ export const PERMISSIONS = {
   // Finanzas
   "cuenta.gestionar": { roles: ADMIN_ONLY, approval: false }, // create/update/delete
   "movimiento.crear": { roles: ADMIN_ONLY, approval: false },
-  "movimiento.editar": { roles: ADMIN_ONLY, approval: true }, // not wired yet
-  "movimiento.eliminar": { roles: ADMIN_ONLY, approval: true }, // not wired yet
+  "movimiento.editar": { roles: ADMIN_ONLY, approval: true },
+  "movimiento.eliminar": { roles: ADMIN_ONLY, approval: true },
+
+  // Vistas — what a screen may SHOW, not an action. The "zona contable" (costs,
+  // margins, accounts, movements) is the owner's; the supervisor sees what the
+  // client is charged and owes, because they register cobros; floor staff see
+  // neither.
+  "ver.costos": { roles: ADMIN_ONLY, approval: false },
+  "ver.precios": { roles: MANAGERS, approval: false },
+  "ver.contabilidad": { roles: ADMIN_ONLY, approval: false },
+  // Floor staff only need the day's events; managers browse them all.
+  "ver.todosLosEventos": { roles: MANAGERS, approval: false },
 } as const satisfies Record<string, Permission>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

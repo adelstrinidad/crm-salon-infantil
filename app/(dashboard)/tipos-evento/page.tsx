@@ -15,6 +15,8 @@ import {
 } from "@/lib/eventTypes/listFilters";
 import { cn } from "@/lib/utils";
 import { DeleteEventTypeButton } from "./DeleteEventTypeButton";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -26,6 +28,10 @@ type Props = {
 
 export default async function TiposEventoPage({ searchParams }: Props) {
   const params = await searchParams;
+  const user = await requireSession();
+  // The supervisor reads the catalog; creating, editing, and deleting are the
+  // owner's. UX only — the actions and edit screens are guarded too.
+  const canManage = canRole(user.role, "catalogo.editar");
   const pageParams = parsePage(params.page, 15);
 
   const sort = params.sort || DEFAULT_EVENT_TYPE_SORT;
@@ -50,10 +56,12 @@ export default async function TiposEventoPage({ searchParams }: Props) {
       <PageHeader
         title="Tipos de evento"
         action={
-          <Link href="/tipos-evento/nuevo" className={cn(buttonVariants())}>
+          canManage ? (
+            <Link href="/tipos-evento/nuevo" className={cn(buttonVariants())}>
             <Plus className="size-4" />
             Nuevo tipo
           </Link>
+          ) : undefined
         }
       />
 
@@ -97,12 +105,12 @@ export default async function TiposEventoPage({ searchParams }: Props) {
               <Link href="/tipos-evento" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canManage ? (
               <Link href="/tipos-evento/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo tipo
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -113,14 +121,15 @@ export default async function TiposEventoPage({ searchParams }: Props) {
               <thead className="bg-muted/40 text-muted-foreground uppercase text-xs">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Nombre</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  {canManage && <th className="px-4 py-3 text-right font-medium">Acciones</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {types.map((t) => (
                   <tr key={t.id} className="hover:bg-muted/40 transition-colors">
                     <td className="px-4 py-3 font-medium">{t.name}</td>
-                    <td className="px-4 py-3">
+                    {canManage && (
+<td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/tipos-evento/${t.id}/editar`}
@@ -131,6 +140,7 @@ export default async function TiposEventoPage({ searchParams }: Props) {
                         <DeleteEventTypeButton id={t.id} />
                       </div>
                     </td>
+)}
                   </tr>
                 ))}
               </tbody>
@@ -142,7 +152,8 @@ export default async function TiposEventoPage({ searchParams }: Props) {
             {types.map((t) => (
               <li key={t.id} className="rounded-xl border border-border bg-card shadow-sm">
                 <div className="p-4 font-medium">{t.name}</div>
-                <div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
+                {canManage && (
+<div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
                   <Link
                     href={`/tipos-evento/${t.id}/editar`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -151,6 +162,7 @@ export default async function TiposEventoPage({ searchParams }: Props) {
                   </Link>
                   <DeleteEventTypeButton id={t.id} />
                 </div>
+)}
               </li>
             ))}
           </ul>

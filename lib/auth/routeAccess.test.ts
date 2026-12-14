@@ -23,9 +23,7 @@ describe("canAccessRoute — screen matrix (docs/rbac-plan.md §4)", () => {
     "/eventos/cm123/consumos",
     "/eventos/cm123/consumos/reporte",
     "/insumos",
-    "/insumos/nuevo",
     "/insumos/cm123",
-    "/insumos/cm123/editar",
     "/cuenta",
   ])("%s is open to every role", (path) => expectAccess(path, ALL));
 
@@ -38,16 +36,9 @@ describe("canAccessRoute — screen matrix (docs/rbac-plan.md §4)", () => {
     "/clientes/cm123",
     "/clientes/cm123/editar",
     "/servicios",
-    "/servicios/cm123/editar",
     "/tipos-evento",
-    "/tipos-evento/nuevo",
     "/prestadores",
-    "/prestadores/cm123/editar",
     "/personal",
-    "/personal/nuevo",
-    "/finanzas/movimientos",
-    "/finanzas/movimientos/nuevo",
-    "/finanzas/movimientos/cm123/editar",
   ])("%s is open to ADMIN and SUPERVISOR only", (path) => expectAccess(path, ADMIN_AND_SUPERVISOR));
 
   it.each([
@@ -66,6 +57,22 @@ describe("canAccessRoute — screen matrix (docs/rbac-plan.md §4)", () => {
     "/usuarios",
     "/usuarios/nuevo",
     "/usuarios/cm123/editar",
+    "/auditoria",
+    // the "zona contable" — including movements, read-only before
+    "/finanzas/movimientos",
+    "/finanzas/movimientos/nuevo",
+    "/finanzas/movimientos/cm123/editar",
+    // catalog create/edit screens: prices and costs
+    "/servicios/nuevo",
+    "/servicios/cm123/editar",
+    "/tipos-evento/nuevo",
+    "/tipos-evento/cm123/editar",
+    "/prestadores/nuevo",
+    "/prestadores/cm123/editar",
+    "/personal/nuevo",
+    "/personal/cm123/editar",
+    "/insumos/nuevo",
+    "/insumos/cm123/editar",
   ])("%s is ADMIN only", (path) => expectAccess(path, ADMIN_ONLY));
 });
 
