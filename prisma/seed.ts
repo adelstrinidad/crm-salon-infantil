@@ -1,11 +1,9 @@
-import path from "path";
-import { PrismaClient } from "../app/generated/prisma/client";
-import { PrismaLibSql } from "@prisma/adapter-libsql";
+// Seeds whichever database DATABASE_URL points at (dev.db by default, e2e.db
+// for the e2e suite) through the app's shared client. dotenv only fills what
+// the caller didn't set, so an explicit DATABASE_URL / ADMIN_* wins.
+import "dotenv/config";
+import { prisma } from "../lib/prisma";
 import { computeEventFinancials } from "../lib/events/financials";
-
-const dbUrl = `file:${path.resolve("dev.db")}`;
-const adapter = new PrismaLibSql({ url: dbUrl });
-const prisma = new PrismaClient({ adapter });
 
 async function main() {
   console.log("Seeding database…");

@@ -1,15 +1,20 @@
 import { config as loadEnv } from "dotenv";
 import { defineConfig, devices } from "@playwright/test";
 import { StorageStatePaths } from "./e2e/enums/util/storage";
+import { E2E_DATABASE_FILE, E2E_PORT, E2E_DIST_DIR } from "./e2e/config/database";
 
 // Credentials for the suite live in .env.e2e (gitignored) so they are set once
 // instead of being typed on every run: E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD,
 // E2E_MANAGER_CODE. Anything already exported in the shell wins.
 loadEnv({ path: ".env.e2e", override: false, quiet: true });
 
-// E2E config. Reuses a running dev server on :3000 if present, otherwise starts
-// one. Tests run serially (workers:1) against the stateful dev.db — specs use
-// Faker + unique time slots to stay isolated across runs.
+// E2E config. The suite runs against its OWN server (:3100) and database
+// (e2e.db), rebuilt from scratch on every run by scripts/e2e-prepare-db.ts — so
+// dev.db and your dev server on :3000 are never touched, and nothing needs
+// cleaning up afterwards. Tests run serially (workers:1); within a run specs
+// still use Faker + unique time slots to stay independent.
+const E2E_URL = `http://localhost:${E2E_PORT}`;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -19,7 +24,7 @@ export default defineConfig({
   reporter: "list",
   timeout: 60_000,
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: E2E_URL,
     trace: "on-first-retry",
   },
   projects: [
@@ -35,9 +40,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 120_000,
+    command: `npx tsx scripts/e2e-prepare-db.ts && npx next dev -p ${E2E_PORT}`,
+    url: E2E_URL,
+    // Always a fresh server on a freshly rebuilt database.
+    reuseExistingServer: false,
+    timeout: 180_000,
+    env: {
+      DATABASE_URL: `file:./${E2E_DATABASE_FILE}`,
+      NEXT_DIST_DIR: E2E_DIST_DIR,
+    },
   },
 });

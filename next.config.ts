@@ -33,6 +33,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The e2e suite runs its own dev server (port 3100, its own database) next to
+  // the one you develop with; a separate build dir keeps their caches apart.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
