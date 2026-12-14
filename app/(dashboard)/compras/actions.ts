@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { compraSchema, type CompraFormInput } from "@/lib/compras/schema";
 import { createCompra, deleteCompra } from "@/lib/compras/compraService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function createCompraAction(data: CompraFormInput): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("compra.gestionar");
   const parsed = compraSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await createCompra(parsed.data);
@@ -18,7 +18,7 @@ export async function createCompraAction(data: CompraFormInput): Promise<ActionR
 }
 
 export async function deleteCompraAction(id: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("compra.gestionar");
   try {
     await deleteCompra(id);
   } catch (e) {

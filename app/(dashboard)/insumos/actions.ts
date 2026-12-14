@@ -5,12 +5,12 @@ import { insumoSchema, InsumoFormInput } from "@/lib/insumos/schema";
 import { createInsumo, updateInsumo, deleteInsumo } from "@/lib/insumos/insumoService";
 import { stockAdjustSchema, type StockAdjustInput } from "@/lib/stock/schema";
 import { adjustStock } from "@/lib/stock/stockService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function createInsumoAction(data: InsumoFormInput): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("insumo.editar");
   const parsed = insumoSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await createInsumo(parsed.data);
@@ -19,7 +19,7 @@ export async function createInsumoAction(data: InsumoFormInput): Promise<ActionR
 }
 
 export async function updateInsumoAction(id: string, data: InsumoFormInput): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("insumo.editar");
   const parsed = insumoSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await updateInsumo(id, parsed.data);
@@ -28,14 +28,14 @@ export async function updateInsumoAction(id: string, data: InsumoFormInput): Pro
 }
 
 export async function deleteInsumoAction(id: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("catalogo.eliminar");
   await deleteInsumo(id);
   revalidatePath("/insumos");
   return { ok: true };
 }
 
 export async function adjustStockAction(data: StockAdjustInput): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("stock.ajustar");
   const parsed = stockAdjustSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {

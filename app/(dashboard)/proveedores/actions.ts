@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { proveedorSchema, ProveedorFormValues } from "@/lib/proveedores/schema";
 import { createProveedor, updateProveedor, deleteProveedor } from "@/lib/proveedores/proveedorService";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function createProveedorAction(data: ProveedorFormValues): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("catalogo.editar");
   const parsed = proveedorSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await createProveedor(parsed.data);
@@ -17,7 +17,7 @@ export async function createProveedorAction(data: ProveedorFormValues): Promise<
 }
 
 export async function updateProveedorAction(id: string, data: ProveedorFormValues): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("catalogo.editar");
   const parsed = proveedorSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   await updateProveedor(id, parsed.data);
@@ -26,7 +26,7 @@ export async function updateProveedorAction(id: string, data: ProveedorFormValue
 }
 
 export async function deleteProveedorAction(id: string): Promise<ActionResult> {
-  await requireSession();
+  await requirePermission("catalogo.eliminar");
   await deleteProveedor(id);
   revalidatePath("/proveedores");
   return { ok: true };

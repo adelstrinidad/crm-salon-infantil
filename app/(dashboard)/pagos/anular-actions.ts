@@ -10,7 +10,7 @@ import {
 import { reverseCompraPayment } from "@/lib/compras/compraService";
 import { reversalSchema } from "@/lib/pagos/schema";
 import { verifyApprovalCode, type Approver } from "@/lib/auth/approval";
-import { requireSession } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 // Reverse a settled payment ("Anular pago") for any of the four payable kinds.
 // Sensitive (moves money), so it needs an approver's own approval code (any
@@ -26,7 +26,7 @@ export async function anularPagoAction(input: {
   reason: string;
   reasonText?: string;
 }): Promise<{ ok: true; approver: Approver } | { ok: false; error: string }> {
-  await requireSession();
+  await requirePermission("pago.anular");
 
   const parsed = reversalSchema.safeParse(input);
   if (!parsed.success) {

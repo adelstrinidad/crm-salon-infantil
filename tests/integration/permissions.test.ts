@@ -1,5 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { prisma, resetDb, makeEvent, makeInsumo, makeProvider } from "./setup/db";
+import {
+  prisma,
+  resetDb,
+  makeEvent,
+  makeInsumo,
+  makeProvider,
+  makeClient,
+  makeService,
+  makeAccount,
+  makeMovement,
+} from "./setup/db";
 import { hashPassword } from "@/lib/auth/password";
 import { signToken, freshAbsoluteDeadline } from "@/lib/auth/jwt";
 import type { UserRole } from "@/lib/auth/roles";
@@ -25,6 +35,15 @@ const {
   closeConsumosAction,
   cobrarConsumosInvitadoAction,
 } = await import("@/app/(dashboard)/eventos/[id]/consumos-actions");
+
+const { createClientAction, deleteClientAction } = await import("@/app/(dashboard)/clientes/actions");
+const { createServiceAction, deleteServiceAction } = await import("@/app/(dashboard)/servicios/actions");
+const { adjustStockAction } = await import("@/app/(dashboard)/insumos/actions");
+const { createCompraAction } = await import("@/app/(dashboard)/compras/actions");
+const { createAccountAction, createMovementAction, deleteMovementAction } = await import(
+  "@/app/(dashboard)/finanzas/actions"
+);
+const { pagarPersonalAction } = await import("@/app/(dashboard)/pagos/personal/actions");
 
 async function logInAs(role: UserRole) {
   const user = await prisma.user.create({
@@ -139,5 +158,72 @@ describe("no session", () => {
   it("redirects to /login before checking any permission", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
     expect(await outcome(startConsumosAction(event.id))).toMatch(/^NEXT_REDIRECT;.*\/login/);
+  });
+});
+
+// Catálogo, clientes y stock (docs/rbac-plan.md §5): the supervisor runs the
+// venue — clients and stock adjustments — but does not touch prices, costs or
+// deletions; floor staff touch none of it.
+describe("catálogo, clientes y stock", () => {
+  const client = { name: "Cliente RBAC" };
+  const service = { name: "Servicio RBAC", cost: "100", price: "200" };
+
+  it("SUPERVISOR manages clients and stock, nothing else", async () => {
+    await logInAs("SUPERVISOR");
+    const existing = await makeClient();
+    const insumo = await makeInsumo({ stockQty: 5 });
+    const svc = await makeService();
+
+    expect(await outcome(createClientAction(client))).toBe("allowed");
+    expect(
+      await outcome(adjustStockAction({ insumoId: insumo.id, op: "merma", qty: "1" })),
+    ).toBe("allowed");
+    expect(await outcome(deleteClientAction(existing.id))).toMatch(/404/);
+    expect(await outcome(createServiceAction(service))).toMatch(/404/);
+    expect(await outcome(deleteServiceAction(svc.id))).toMatch(/404/);
+    // The guard runs before validation, so an empty purchase is enough here.
+    expect(await outcome(createCompraAction({ proveedorId: "", date: "", lines: [] }))).toMatch(/404/);
+    expect(await prisma.client.count({ where: { id: existing.id } })).toBe(1);
+  });
+
+  it("PERSONAL cannot create a client", async () => {
+    await logInAs("PERSONAL");
+    expect(await outcome(createClientAction(client))).toMatch(/404/);
+    expect(await prisma.client.count()).toBe(0);
+  });
+
+  it("ADMIN can delete a client", async () => {
+    await logInAs("ADMIN");
+    const existing = await makeClient();
+    expect(await outcome(deleteClientAction(existing.id))).toBe("allowed");
+  });
+});
+
+// Finanzas y pagos are the owner's alone (§5): the supervisor may look at the
+// movements of the venue but never creates, edits or pays anything.
+describe("finanzas y pagos", () => {
+  it("SUPERVISOR and PERSONAL get 404 on every money action", async () => {
+    const account = await makeAccount();
+    const movement = await makeMovement(account.id);
+
+    for (const role of ["SUPERVISOR", "PERSONAL"] as const) {
+      await logInAs(role);
+      expect(await outcome(createAccountAction({ name: "Caja RBAC" }))).toMatch(/404/);
+      expect(
+        await outcome(
+          createMovementAction({ accountId: account.id, type: "INGRESO", amount: "100", date: "2026-12-13" }),
+        ),
+      ).toMatch(/404/);
+      expect(await outcome(deleteMovementAction(movement.id))).toMatch(/404/);
+      expect(await outcome(pagarPersonalAction("no-such-line", account.id))).toMatch(/404/);
+    }
+    expect(await prisma.account.count()).toBe(1);
+    expect(await prisma.movement.count()).toBe(1);
+  });
+
+  it("ADMIN creates accounts", async () => {
+    await logInAs("ADMIN");
+    expect(await outcome(createAccountAction({ name: "Caja RBAC" }))).toBe("allowed");
+    expect(await prisma.account.count({ where: { name: "Caja RBAC" } })).toBe(1);
   });
 });

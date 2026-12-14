@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { PERMISSIONS, PERMISSION_KEYS, canRole, needsApproval } from "./permissions";
 import { USER_ROLES } from "./roles";
@@ -39,17 +39,19 @@ describe("canRole", () => {
   });
 });
 
-// Every exported Server Action in these files must declare its permission. A
-// bare requireSession() would let any logged-in role (PERSONAL included) run it.
-const GUARDED_ACTION_FILES = [
-  "app/(dashboard)/eventos/actions.ts",
-  "app/(dashboard)/eventos/[id]/actions.ts",
-  "app/(dashboard)/eventos/[id]/services-actions.ts",
-  "app/(dashboard)/eventos/[id]/providers-actions.ts",
-  "app/(dashboard)/eventos/[id]/staff-actions.ts",
-  "app/(dashboard)/eventos/[id]/bonificados-actions.ts",
-  "app/(dashboard)/eventos/[id]/consumos-actions.ts",
-];
+// Every exported Server Action in the dashboard must declare its permission. A
+// bare requireSession() would let any logged-in role (PERSONAL included) run
+// it. Files are discovered, not listed, so a new actions file is covered the
+// moment it exists.
+const DASHBOARD_DIR = path.resolve(__dirname, "../../app/(dashboard)");
+
+// Guarded another way, on purpose: user management is ADMIN-only as a whole
+// (requireRole("ADMIN")) and is not part of the §5 matrix.
+const EXEMPT = new Set(["usuarios/actions.ts"]);
+
+const GUARDED_ACTION_FILES = (readdirSync(DASHBOARD_DIR, { recursive: true }) as string[])
+  .filter((file) => /(^|[/-])actions\.ts$/.test(path.basename(file)) && !EXEMPT.has(file))
+  .sort();
 
 // Splits a file into "export async function X(...) { ...body }" chunks, each
 // running up to the next exported function.
@@ -59,8 +61,14 @@ function exportedActions(source: string): { name: string; body: string }[] {
 }
 
 describe("Server Action coverage", () => {
+  it("finds every dashboard actions file", () => {
+    // 15 files guarded today (eventos ×7, catálogo/clientes/stock ×8) plus
+    // finanzas and the 4 pagos files; a drop means the discovery broke.
+    expect(GUARDED_ACTION_FILES.length).toBeGreaterThanOrEqual(20);
+  });
+
   it.each(GUARDED_ACTION_FILES)("%s guards every action with a known permission", (file) => {
-    const source = readFileSync(path.resolve(__dirname, "../..", file), "utf8");
+    const source = readFileSync(path.join(DASHBOARD_DIR, file), "utf8");
     const actions = exportedActions(source);
     expect(actions.length).toBeGreaterThan(0);
 

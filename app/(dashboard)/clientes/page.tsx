@@ -13,6 +13,8 @@ import { CLIENT_SORT_OPTIONS, DEFAULT_CLIENT_SORT } from "@/lib/clients/listFilt
 import { cn } from "@/lib/utils";
 import type { Client } from "@/app/generated/prisma/client";
 import { DeleteClientButton } from "./DeleteClientButton";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -23,6 +25,9 @@ type Props = {
 };
 
 export default async function ClientesPage({ searchParams }: Props) {
+  const user = await requireSession();
+  // UX only — deleteClientAction enforces the same permission server-side.
+  const canDelete = canRole(user.role, "cliente.eliminar");
   const params = await searchParams;
   const pageParams = parsePage(params.page, 15);
 
@@ -134,7 +139,7 @@ export default async function ClientesPage({ searchParams }: Props) {
                         >
                           Editar
                         </Link>
-                        <DeleteClientButton id={c.id} />
+                        {canDelete && <DeleteClientButton id={c.id} />}
                       </div>
                     </td>
                   </tr>
@@ -167,7 +172,7 @@ export default async function ClientesPage({ searchParams }: Props) {
                   >
                     Editar
                   </Link>
-                  <DeleteClientButton id={c.id} />
+                  {canDelete && <DeleteClientButton id={c.id} />}
                 </div>
               </li>
             ))}

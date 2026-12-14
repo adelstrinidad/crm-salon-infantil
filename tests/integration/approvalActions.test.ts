@@ -55,6 +55,10 @@ function signIn(user: { id: string; email: string; name: string; role: UserRole 
 let ana: Awaited<ReturnType<typeof makeUser>>;
 let bruno: Awaited<ReturnType<typeof makeUser>>;
 let carla: Awaited<ReturnType<typeof makeUser>>;
+// The owner: the only role allowed to reverse a payment (pago.anular). Has no
+// code of their own here, so every reversal below is authorized by a
+// supervisor's code — the two checks are independent.
+let dueno: Awaited<ReturnType<typeof makeUser>>;
 
 beforeEach(async () => {
   await resetDb();
@@ -63,6 +67,7 @@ beforeEach(async () => {
   ana = await makeUser({ name: "Ana", role: "SUPERVISOR", approvalCode: "codigo-ana" });
   bruno = await makeUser({ name: "Bruno", role: "SUPERVISOR", approvalCode: "codigo-bruno" });
   carla = await makeUser({ name: "Carla", role: "PERSONAL" });
+  dueno = await makeUser({ name: "Dueño", role: "ADMIN" });
 });
 
 async function supervisorOf(eventId: string) {
@@ -161,6 +166,22 @@ describe("removeConsumoAction", () => {
 describe("anularPagoAction (all four kinds)", () => {
   const reason = { reason: "pago-duplicado" };
 
+  it("only ADMIN may reverse a payment, whatever code is offered", async () => {
+    const event = await makeEvent();
+    const provider = await makeProvider({ cost: 50000 });
+    const link = await prisma.eventProvider.create({
+      data: { eventId: event.id, providerId: provider.id, cost: provider.cost },
+    });
+    await settleProviderPayment(link.id, (await makeAccount()).id);
+
+    for (const user of [ana, carla]) {
+      signIn(user);
+      await expect(
+        anularPagoAction({ kind: "event-provider", id: link.id, approverId: ana.id, code: "codigo-ana", ...reason }),
+      ).rejects.toThrow("NEXT_NOT_FOUND");
+    }
+  });
+
   it("reverses a prestador payment with another supervisor's code and reports them", async () => {
     const event = await makeEvent();
     await prisma.event.update({ where: { id: event.id }, data: { supervisorId: ana.id } });
@@ -169,7 +190,7 @@ describe("anularPagoAction (all four kinds)", () => {
       data: { eventId: event.id, providerId: provider.id, cost: provider.cost },
     });
     await settleProviderPayment(link.id, (await makeAccount()).id);
-    signIn(carla);
+    signIn(dueno);
 
     const result = await anularPagoAction({
       kind: "event-provider",
@@ -194,7 +215,7 @@ describe("anularPagoAction (all four kinds)", () => {
       data: { eventId: event.id, serviceId: service.id, qty: 1 },
     });
     await settleServicePayment(link.id, (await makeAccount()).id);
-    signIn(ana);
+    signIn(dueno);
 
     const result = await anularPagoAction({
       kind: "service",
@@ -214,7 +235,7 @@ describe("anularPagoAction (all four kinds)", () => {
       data: { eventId: event.id, staffId: staff.id, estMinutes: 60, actualMinutes: 60 },
     });
     await settleStaffPayment(link.id, (await makeAccount()).id);
-    signIn(ana);
+    signIn(dueno);
 
     const result = await anularPagoAction({
       kind: "staff",
@@ -235,7 +256,7 @@ describe("anularPagoAction (all four kinds)", () => {
       lines: [{ insumoId: insumo.id, qty: 2, unitCost: 500 }],
     });
     await settleCompraPayment(compra.id, (await makeAccount()).id);
-    signIn(ana);
+    signIn(dueno);
 
     const result = await anularPagoAction({
       kind: "compra",
@@ -255,7 +276,7 @@ describe("anularPagoAction (all four kinds)", () => {
       data: { eventId: event.id, providerId: provider.id, cost: provider.cost },
     });
     await settleProviderPayment(link.id, (await makeAccount()).id);
-    signIn(ana);
+    signIn(dueno);
 
     const result = await anularPagoAction({
       kind: "event-provider",
