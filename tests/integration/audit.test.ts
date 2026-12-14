@@ -88,11 +88,11 @@ describe("audit tables record who and who authorized", () => {
     const event = await makeEvent();
     const provider = await makeProvider();
     await prisma.eventProvider.create({ data: { eventId: event.id, providerId: provider.id, cost: provider.cost } });
-    await logInAs(ana);
+    await logInAs(dueno);
 
     await removeProviderAction(event.id, provider.id);
 
-    expect(await prisma.removedEventLine.findFirstOrThrow()).toMatchObject({ actorUserId: ana.id, actorName: "Ana" });
+    expect(await prisma.removedEventLine.findFirstOrThrow()).toMatchObject({ actorUserId: dueno.id, actorName: "Dueño" });
   });
 });
 
@@ -113,7 +113,7 @@ describe("AuditLog", () => {
 
   it("records a cancellation with its reason", async () => {
     const event = await makeEvent({ state: "RESERVADO" });
-    await logInAs(ana);
+    await logInAs(dueno);
 
     await cancelEventAction(event.id, { ...anaApproves(), reason: "Lluvia" });
 

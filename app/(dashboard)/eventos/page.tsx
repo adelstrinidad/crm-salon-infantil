@@ -19,7 +19,7 @@ import { DeleteButton } from "./DeleteButton";
 import { requireSession } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
-import { dayBounds } from "@/lib/events/today";
+import { eventScopeFor, OPERABLE_STATES, type EventScope } from "@/lib/events/visibility";
 
 function StaffPendingBadge() {
   return (
@@ -28,6 +28,12 @@ function StaffPendingBadge() {
     </span>
   );
 }
+
+const LIST_TITLE: Record<EventScope, string> = {
+  all: "Eventos",
+  operable: "Próximos eventos",
+  today: "Eventos de hoy",
+};
 
 type Props = {
   searchParams: Promise<{
@@ -55,7 +61,8 @@ export default async function EventosPage({ searchParams }: Props) {
   const canCreate = canRole(user.role, "evento.crear");
   const canEdit = canRole(user.role, "evento.editar");
   const seesPrices = canRole(user.role, "ver.precios");
-  const onlyToday = !canRole(user.role, "ver.todosLosEventos");
+  const scope = eventScopeFor(user.role);
+  const onlyToday = scope === "today";
   const params = await searchParams;
   const pageParams = parsePage(params.page, 15);
 
@@ -70,7 +77,7 @@ export default async function EventosPage({ searchParams }: Props) {
       eventType: params.eventType || undefined,
       from,
       to,
-      activeDuring: onlyToday ? dayBounds(new Date()) : undefined,
+      scope,
       sort,
       skip: pageParams.skip,
       take: pageParams.take,
@@ -97,7 +104,7 @@ export default async function EventosPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={onlyToday ? "Eventos de hoy" : "Eventos"}
+        title={LIST_TITLE[scope]}
         action={
           canCreate ? (
             <Link href="/eventos/nuevo" className={cn(buttonVariants())}>
@@ -129,7 +136,7 @@ export default async function EventosPage({ searchParams }: Props) {
               name="state"
               defaultValue={params.state ?? ""}
               allLabel="Todos"
-              options={Object.values(EventState).map((s) => ({
+              options={(scope === "operable" ? OPERABLE_STATES : Object.values(EventState)).map((s) => ({
                 value: s,
                 label: statusBadgeLabel(s),
               }))}
@@ -170,11 +177,13 @@ export default async function EventosPage({ searchParams }: Props) {
       {events.length === 0 ? (
         <EmptyState
           icon={PartyPopper}
-          title={hasFilters ? "Sin resultados" : "Todavía no hay eventos"}
+          title={hasFilters ? "Sin resultados" : canCreate ? "Todavía no hay eventos" : "Sin eventos"}
           description={
             hasFilters
               ? "Ningún evento coincide con los filtros. Probá ajustarlos o limpiarlos."
-              : "Creá tu primer evento para empezar a gestionar reservas, pagos y presupuestos."
+              : canCreate
+                ? "Creá tu primer evento para empezar a gestionar reservas, pagos y presupuestos."
+                : "No hay eventos para mostrar por ahora."
           }
           action={
             hasFilters ? (

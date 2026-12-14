@@ -6,6 +6,7 @@ import { parseEventSort } from "./listFilters";
 import { computeEventFinancials } from "./financials";
 import { resolvePaidState } from "./paymentState";
 import type { Prisma } from "@/app/generated/prisma/client";
+import { scopeConstraints, type EventScope } from "./visibility";
 
 export async function listEvents() {
   return prisma.event.findMany({
@@ -37,13 +38,24 @@ export async function listEventsFiltered(opts: {
   eventType?: string;
   from?: Date;
   to?: Date;
-  // Events that overlap this window (e.g. today). Takes precedence over
-  // from/to, which filter by start date only.
-  activeDuring?: { start: Date; end: Date };
+  // The role's visibility (lib/events/visibility.ts), applied on top of the
+  // user's filters. A scope with a time window ("today") replaces from/to.
+  scope?: EventScope;
+  now?: Date;
   sort?: string;
   skip: number;
   take: number;
 }) {
+  const scope = scopeConstraints(opts.scope ?? "all", opts.now ?? new Date());
+  // The role's scope (window, states) is ANDed with the user's own filters.
+  const scopeWhere: Prisma.EventWhereInput[] = [];
+  if (scope.states) scopeWhere.push({ state: { in: [...scope.states] } });
+  if (scope.endsFrom) scopeWhere.push({ endAt: { gte: scope.endsFrom } });
+  if (scope.activeDuring) {
+    const overlaps = { startAt: { lte: scope.activeDuring.end }, endAt: { gte: scope.activeDuring.start } };
+    scopeWhere.push(scope.orRunning ? { OR: [overlaps, { state: "EN_CURSO" }] } : overlaps);
+  }
+
   const where: Prisma.EventWhereInput = {
     ...(opts.q
       ? {
@@ -55,9 +67,8 @@ export async function listEventsFiltered(opts: {
       : {}),
     ...(opts.state ? { state: opts.state as EventState } : {}),
     ...(opts.eventType ? { eventType: opts.eventType } : {}),
-    ...(opts.activeDuring
-      ? { startAt: { lte: opts.activeDuring.end }, endAt: { gte: opts.activeDuring.start } }
-      : opts.from || opts.to
+    // A scope with its own time window replaces the from/to date filter.
+    ...(!scope.activeDuring && (opts.from || opts.to)
       ? {
           startAt: {
             ...(opts.from ? { gte: opts.from } : {}),
@@ -65,6 +76,7 @@ export async function listEventsFiltered(opts: {
           },
         }
       : {}),
+    ...(scopeWhere.length ? { AND: scopeWhere } : {}),
   };
 
   const { field, dir } = parseEventSort(opts.sort);

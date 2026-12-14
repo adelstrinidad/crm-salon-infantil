@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { getEvent } from "@/lib/events/eventService";
+import { requireSession } from "@/lib/auth/session";
+import { canSeeEvent, eventScopeFor } from "@/lib/events/visibility";
 import { getEventConsumos, getRemovedConsumos } from "@/lib/consumos/consumoService";
 import { getClient } from "@/lib/clients/clientService";
 import { computeConsumosSummary, splitConsumosByPayer } from "@/lib/consumos/calc";
@@ -21,13 +23,14 @@ function fmtDate(d: Date) {
 // requested during the event. Mirrors the presupuesto print layout.
 export default async function ConsumosReportePage({ params }: Props) {
   const { id } = await params;
+  const user = await requireSession();
 
   const [event, consumos, removed] = await Promise.all([
     getEvent(id).catch(() => null),
     getEventConsumos(id),
     getRemovedConsumos(id),
   ]);
-  if (!event) return notFound();
+  if (!event || !canSeeEvent(eventScopeFor(user.role), event, new Date())) return notFound();
 
   const client = event.clientId ? await getClient(event.clientId).catch(() => null) : null;
   // The main bill the organizer pays = CLIENTE lines; self-paying guests get

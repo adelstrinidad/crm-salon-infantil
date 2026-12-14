@@ -21,16 +21,18 @@ const MANAGERS = ["ADMIN", "SUPERVISOR"] as const;
 const ADMIN_ONLY = ["ADMIN"] as const;
 
 export const PERMISSIONS = {
-  // Eventos
-  "evento.crear": { roles: MANAGERS, approval: false },
-  "evento.editar": { roles: MANAGERS, approval: false },
-  "evento.reprogramar": { roles: MANAGERS, approval: false },
-  "evento.cancelar": { roles: MANAGERS, approval: true }, // → SUSPENDIDO, with a reason
+  // Eventos — selling and shaping an event (create, edit, quote, cancel) is the
+  // owner's. The supervisor runs events on the day; they don't build them.
+  "evento.crear": { roles: ADMIN_ONLY, approval: false },
+  "evento.editar": { roles: ADMIN_ONLY, approval: false },
+  "evento.reprogramar": { roles: ADMIN_ONLY, approval: false },
+  "evento.cancelar": { roles: ADMIN_ONLY, approval: true }, // → SUSPENDIDO, with a reason
   "evento.eliminar": { roles: ADMIN_ONLY, approval: true },
   // add/remove of services, providers, staff and bonificados on an event
-  "evento.lineas": { roles: MANAGERS, approval: false },
+  "evento.lineas": { roles: ADMIN_ONLY, approval: false },
   "evento.costoPrestador": { roles: ADMIN_ONLY, approval: false },
-  "evento.horasReales": { roles: MANAGERS, approval: false },
+  // Real hours feed the staff cost — the zona contable.
+  "evento.horasReales": { roles: ADMIN_ONLY, approval: false },
 
   // Consumos — the floor staff captures and charges guests, but voiding a
   // captured line still needs a manager's code.
@@ -41,8 +43,8 @@ export const PERMISSIONS = {
   "consumo.cobrarInvitado": { roles: ALL, approval: false },
   "consumo.cobrarCliente": { roles: MANAGERS, approval: false },
 
-  // Cobros y pagos
-  "cobro.registrar": { roles: MANAGERS, approval: false },
+  // Cobros y pagos — for now only the owner collects the event's saldo.
+  "cobro.registrar": { roles: ADMIN_ONLY, approval: false },
   "pago.prestador": { roles: ADMIN_ONLY, approval: false },
   "pago.personal": { roles: ADMIN_ONLY, approval: false },
   "pago.compra": { roles: ADMIN_ONLY, approval: false },
@@ -51,7 +53,7 @@ export const PERMISSIONS = {
   // Catálogo (servicios, tipos de evento, prestadores, personal), clientes, stock
   "catalogo.editar": { roles: ADMIN_ONLY, approval: false },
   "catalogo.eliminar": { roles: ADMIN_ONLY, approval: true },
-  "cliente.editar": { roles: MANAGERS, approval: false }, // create/update/quickCreate
+  "cliente.editar": { roles: ADMIN_ONLY, approval: false }, // create/update/quickCreate
   "cliente.eliminar": { roles: ADMIN_ONLY, approval: true },
   "insumo.editar": { roles: ADMIN_ONLY, approval: false },
   "stock.ajustar": { roles: MANAGERS, approval: false },
@@ -65,13 +67,19 @@ export const PERMISSIONS = {
 
   // Vistas — what a screen may SHOW, not an action. The "zona contable" (costs,
   // margins, accounts, movements) is the owner's; the supervisor sees what the
-  // client is charged and owes, because they register cobros; floor staff see
-  // neither.
+  // client is charged and still owes, so they know the state of the event they
+  // run; floor staff see neither.
   "ver.costos": { roles: ADMIN_ONLY, approval: false },
   "ver.precios": { roles: MANAGERS, approval: false },
   "ver.contabilidad": { roles: ADMIN_ONLY, approval: false },
-  // Floor staff only need the day's events; managers browse them all.
-  "ver.todosLosEventos": { roles: MANAGERS, approval: false },
+  // Which events a role may list and open (lib/events/visibility.ts): the
+  // owner sees them all; whoever sees upcoming events gets the confirmed ones
+  // from today on (the ones a supervisor may run); the rest only today's.
+  "ver.todosLosEventos": { roles: ADMIN_ONLY, approval: false },
+  "ver.proximosEventos": { roles: MANAGERS, approval: false },
+  // The calendar links into each event only for the owner; for everyone else
+  // it is a picture of how booked the venue is.
+  "calendario.abrirEvento": { roles: ADMIN_ONLY, approval: false },
 } as const satisfies Record<string, Permission>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

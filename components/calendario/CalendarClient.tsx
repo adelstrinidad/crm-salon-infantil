@@ -154,6 +154,9 @@ type Props = {
   // managers (evento.crear / evento.reprogramar, enforced server-side too).
   canCreate?: boolean;
   canReschedule?: boolean;
+  // Off: the calendar only shows how booked the venue is; clicking an event
+  // does nothing.
+  canOpenEvents?: boolean;
 };
 
 const DnDCalendar = withDragAndDrop<CalendarEvent, object>(Calendar);
@@ -170,6 +173,7 @@ export function CalendarClient({
   defaultDateMs,
   canCreate = true,
   canReschedule = true,
+  canOpenEvents = true,
 }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>(Views.MONTH);
@@ -303,10 +307,11 @@ export function CalendarClient({
           fontSize: "12px",
           padding: "1px 4px",
           boxShadow: isConflict ? "0 0 0 2px #dc2626" : undefined,
+          cursor: canOpenEvents ? undefined : "default",
         },
       };
     },
-    [colorBy, overlappingIds],
+    [colorBy, overlappingIds, canOpenEvents],
   );
 
   // Quiet weekend shading so booking density reads at a glance.
@@ -319,10 +324,10 @@ export function CalendarClient({
   const handleSelectEvent = useCallback(
     (event: object) => {
       const e = event as CalendarEvent;
-      if (e.isHoliday) return; // holidays aren't real events
+      if (e.isHoliday || !canOpenEvents) return; // holidays aren't real events
       router.push(`/eventos/${e.id}`);
     },
-    [router],
+    [router, canOpenEvents],
   );
 
   const handleNavigate = useCallback((newDate: Date) => {

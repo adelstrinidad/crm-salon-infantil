@@ -6,6 +6,7 @@ import { SidebarComponent } from "../../pages/components/sidebar.component";
 import { EventoDetailPage } from "../../pages/eventos/evento-detail.page";
 import { EventosListPage } from "../../pages/eventos/eventos-list.page";
 import { ServiciosListPage } from "../../pages/servicios/servicios-list.page";
+import { CalendarioPage } from "../../pages/calendario/calendario.page";
 import { StorageStatePaths } from "../../enums/util/storage";
 
 // Extra browser contexts next to the admin one (the default `page`), each with
@@ -23,6 +24,7 @@ export type RoleSession = {
   eventoDetailPage: EventoDetailPage;
   eventosListPage: EventosListPage;
   serviciosListPage: ServiciosListPage;
+  calendarioPage: CalendarioPage;
 };
 export type GuestSession = RoleSession;
 
@@ -45,6 +47,7 @@ async function openSession(
     eventoDetailPage: new EventoDetailPage(page),
     eventosListPage: new EventosListPage(page),
     serviciosListPage: new ServiciosListPage(page),
+    calendarioPage: new CalendarioPage(page),
   });
   await context.close();
 }

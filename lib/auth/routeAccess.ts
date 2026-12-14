@@ -4,7 +4,6 @@
 import type { UserRole } from "./roles";
 
 const ALL: readonly UserRole[] = ["ADMIN", "SUPERVISOR", "PERSONAL"];
-const ADMIN_AND_SUPERVISOR: readonly UserRole[] = ["ADMIN", "SUPERVISOR"];
 const ADMIN_ONLY: readonly UserRole[] = ["ADMIN"];
 
 // Each pattern covers its whole subtree (`/clientes` also grants
@@ -16,27 +15,19 @@ export const ROUTE_ACCESS: Readonly<Record<string, readonly UserRole[]>> = {
   "/": ALL, // redirects to /eventos; exact match only (see matchesPattern)
   "/calendario": ALL,
   "/eventos": ALL, // list, detail, consumos and its report
-  "/eventos/nuevo": ADMIN_AND_SUPERVISOR,
-  "/eventos/[id]/editar": ADMIN_AND_SUPERVISOR,
-  "/eventos/[id]/presupuesto": ADMIN_AND_SUPERVISOR,
+  // Building and selling events, clients and the catalog are the owner's; the
+  // supervisor runs the day's events (detail and consumos) and reads the calendar.
+  "/eventos/nuevo": ADMIN_ONLY,
+  "/eventos/[id]/editar": ADMIN_ONLY,
+  "/eventos/[id]/presupuesto": ADMIN_ONLY,
   "/insumos": ALL,
   "/cuenta": ALL,
   "/cambiar-password": ALL, // first login after an admin set the password
-  "/clientes": ADMIN_AND_SUPERVISOR,
-  // The supervisor reads the catalog (to know what exists) but its create and
-  // edit screens move prices and costs — the owner's.
-  "/servicios": ADMIN_AND_SUPERVISOR,
-  "/servicios/nuevo": ADMIN_ONLY,
-  "/servicios/[id]/editar": ADMIN_ONLY,
-  "/tipos-evento": ADMIN_AND_SUPERVISOR,
-  "/tipos-evento/nuevo": ADMIN_ONLY,
-  "/tipos-evento/[id]/editar": ADMIN_ONLY,
-  "/prestadores": ADMIN_AND_SUPERVISOR,
-  "/prestadores/nuevo": ADMIN_ONLY,
-  "/prestadores/[id]/editar": ADMIN_ONLY,
-  "/personal": ADMIN_AND_SUPERVISOR,
-  "/personal/nuevo": ADMIN_ONLY,
-  "/personal/[id]/editar": ADMIN_ONLY,
+  "/clientes": ADMIN_ONLY,
+  "/servicios": ADMIN_ONLY,
+  "/tipos-evento": ADMIN_ONLY,
+  "/prestadores": ADMIN_ONLY,
+  "/personal": ADMIN_ONLY,
   "/insumos/nuevo": ADMIN_ONLY,
   "/insumos/[id]/editar": ADMIN_ONLY,
   // The whole "zona contable" (accounts, movements, payments, reports) is the
