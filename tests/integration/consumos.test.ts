@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { resetDb, makeAccount, makeEvent, makeInsumo, prisma } from "./setup/db";
+import { resetDb, makeAccount, makeEvent, makeInsumo, prisma, TEST_ACTORS } from "./setup/db";
 import {
   startConsumos,
   addConsumo,
@@ -156,7 +156,7 @@ describe("removeConsumo (anulación auditada)", () => {
   it("restores stock and writes the audit snapshot for a stock-restoring reason", async () => {
     const { event, insumo, line } = await lineOnStartedEvent();
 
-    await removeConsumo(line.id, { reason: "arrepentimiento" });
+    await removeConsumo(line.id, { reason: "arrepentimiento" }, TEST_ACTORS);
 
     expect(await getEventConsumos(event.id)).toHaveLength(0);
     const after = await prisma.insumo.findUnique({ where: { id: insumo.id } });
@@ -180,7 +180,7 @@ describe("removeConsumo (anulación auditada)", () => {
   it("keeps stock down on merma, reclassifying the loss in the ledger", async () => {
     const { event, insumo, line } = await lineOnStartedEvent(3);
 
-    await removeConsumo(line.id, { reason: "merma" });
+    await removeConsumo(line.id, { reason: "merma" }, TEST_ACTORS);
 
     // The units are physically lost: counter stays down...
     const after = await prisma.insumo.findUnique({ where: { id: insumo.id } });
@@ -198,7 +198,7 @@ describe("removeConsumo (anulación auditada)", () => {
 
   it("records the free-text detail for reason 'otro'", async () => {
     const { event, line } = await lineOnStartedEvent();
-    await removeConsumo(line.id, { reason: "otro", reasonText: "se cobró en efectivo aparte" });
+    await removeConsumo(line.id, { reason: "otro", reasonText: "se cobró en efectivo aparte" }, TEST_ACTORS);
     const audit = await getRemovedConsumos(event.id);
     expect(audit[0].reason).toBe("otro");
     expect(audit[0].reasonText).toBe("se cobró en efectivo aparte");
@@ -214,7 +214,7 @@ describe("removeConsumo (anulación auditada)", () => {
       payerType: "INVITADO",
       payerLabel: "Tía Rosa",
     });
-    await removeConsumo(line.id, { reason: "error-entrega" });
+    await removeConsumo(line.id, { reason: "error-entrega" }, TEST_ACTORS);
     const audit = await getRemovedConsumos(event.id);
     expect(audit[0].payerType).toBe("INVITADO");
     expect(audit[0].payerLabel).toBe("Tía Rosa");
@@ -223,7 +223,7 @@ describe("removeConsumo (anulación auditada)", () => {
   it("refuses to void after close", async () => {
     const { event, line } = await lineOnStartedEvent();
     await closeConsumos(event.id);
-    await expect(removeConsumo(line.id, { reason: "arrepentimiento" })).rejects.toThrow(
+    await expect(removeConsumo(line.id, { reason: "arrepentimiento" }, TEST_ACTORS)).rejects.toThrow(
       /cerrados/i,
     );
     expect(await getEventConsumos(event.id)).toHaveLength(1);
@@ -242,7 +242,7 @@ describe("removeConsumo (anulación auditada)", () => {
     const account = await makeAccount();
     await cobrarConsumosInvitado(event.id, "Tío Juan", { ...PAGO, accountId: account.id });
 
-    await expect(removeConsumo(line.id, { reason: "arrepentimiento" })).rejects.toThrow(
+    await expect(removeConsumo(line.id, { reason: "arrepentimiento" }, TEST_ACTORS)).rejects.toThrow(
       /ya fue cobrada/i,
     );
   });

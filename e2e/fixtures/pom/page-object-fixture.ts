@@ -36,6 +36,7 @@ import { CalendarioPage } from "../../pages/calendario/calendario.page";
 import { ReportesPage } from "../../pages/reportes/reportes.page";
 import { UsuariosListPage } from "../../pages/usuarios/usuarios-list.page";
 import { UsuarioFormPage } from "../../pages/usuarios/usuario-form.page";
+import { AuditoriaPage } from "../../pages/auditoria/auditoria.page";
 
 // Register every page object here (and ONLY here). Tests consume them via DI —
 // never `new SomePage(page)` inside a spec.
@@ -77,6 +78,7 @@ export type PageObjectFixtures = {
   reportesPage: ReportesPage;
   usuariosListPage: UsuariosListPage;
   usuarioFormPage: UsuarioFormPage;
+  auditoriaPage: AuditoriaPage;
 };
 
 export const test = base.extend<PageObjectFixtures>({
@@ -190,5 +192,8 @@ export const test = base.extend<PageObjectFixtures>({
   },
   usuarioFormPage: async ({ page }, use) => {
     await use(new UsuarioFormPage(page));
+  },
+  auditoriaPage: async ({ page }, use) => {
+    await use(new AuditoriaPage(page));
   },
 });

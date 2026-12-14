@@ -11,7 +11,11 @@ import {
   type UpdateUserInput,
   type SetUserPasswordInput,
 } from "@/lib/users/schema";
+import { recordAudit } from "@/lib/audit/auditLog";
+import { userChangeDetail } from "@/lib/audit/labels";
+import { ROLE_LABELS } from "@/lib/auth/roles";
 import {
+  getUser,
   createUser,
   updateUser,
   adminSetUserPassword,
@@ -30,15 +34,24 @@ function refusal(error: unknown): ActionResult {
 }
 
 export async function createUserAction(input: CreateUserInput): Promise<ActionResult> {
-  await requireRole("ADMIN");
+  const actor = await requireRole("ADMIN");
   const parsed = createUserSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
+  let created;
   try {
-    await createUser(parsed.data);
+    created = await createUser(parsed.data);
   } catch (error) {
     return refusal(error);
   }
+  await recordAudit({
+    action: "usuario.crear",
+    entityType: "usuario",
+    entityId: created.id,
+    entityLabel: `${created.name} (${created.email})`,
+    detail: ROLE_LABELS[created.role],
+    actors: { actor, approver: null },
+  });
   revalidatePath("/usuarios");
   return { ok: true };
 }
@@ -48,10 +61,24 @@ export async function updateUserAction(id: string, input: UpdateUserInput): Prom
   const parsed = updateUserSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
+  const before = await getUser(id);
+  let after;
   try {
-    await updateUser(actor.id, id, parsed.data);
+    after = await updateUser(actor.id, id, parsed.data);
   } catch (error) {
     return refusal(error);
+  }
+  // Only role, activation and email changes are worth an audit line.
+  const detail = before ? userChangeDetail(before, after) : null;
+  if (detail) {
+    await recordAudit({
+      action: "usuario.editar",
+      entityType: "usuario",
+      entityId: id,
+      entityLabel: `${after.name} (${after.email})`,
+      detail,
+      actors: { actor, approver: null },
+    });
   }
   revalidatePath("/usuarios");
   return { ok: true };
@@ -61,7 +88,7 @@ export async function setUserPasswordAction(
   id: string,
   input: SetUserPasswordInput
 ): Promise<ActionResult> {
-  await requireRole("ADMIN");
+  const actor = await requireRole("ADMIN");
   const parsed = setUserPasswordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
@@ -70,5 +97,13 @@ export async function setUserPasswordAction(
   } catch (error) {
     return refusal(error);
   }
+  const target = await getUser(id);
+  await recordAudit({
+    action: "usuario.password",
+    entityType: "usuario",
+    entityId: id,
+    entityLabel: target ? `${target.name} (${target.email})` : id,
+    actors: { actor, approver: null },
+  });
   return { ok: true };
 }

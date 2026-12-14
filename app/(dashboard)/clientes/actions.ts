@@ -5,6 +5,7 @@ import { clientFormSchema, type ClientFormInput } from "@/lib/clients/schema";
 import { createClient, updateClient, deleteClient } from "@/lib/clients/clientService";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import { recordAudit } from "@/lib/audit/auditLog";
 import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -41,7 +42,14 @@ export async function updateClientAction(id: string, input: ClientFormInput): Pr
 export async function deleteClientAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
   const approved = await requireApprovedPermission("cliente.eliminar", approval);
   if (!approved.ok) return approved;
-  await deleteClient(id);
+  const deleted = await deleteClient(id);
+  await recordAudit({
+    action: "cliente.eliminar",
+    entityType: "cliente",
+    entityId: id,
+    entityLabel: deleted.name,
+    actors: { actor: approved.user, approver: approved.approver },
+  });
   revalidatePath("/clientes");
   return { ok: true };
 }

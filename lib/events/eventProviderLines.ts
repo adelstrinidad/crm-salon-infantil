@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { AuditPerson } from "@/lib/audit/actors";
 
 export async function getEventWithAll(id: string) {
   return prisma.event.findUniqueOrThrow({
@@ -53,7 +54,8 @@ export async function setProviderCost(eventId: string, providerId: string, cost:
 // Remove a provider from an event. Snapshots the line into the RemovedEventLine
 // audit table and deletes the live row in one transaction, so the removal is
 // tracked (shown as "Eliminado" in Pago prestadores) instead of vanishing.
-export async function removeProviderFromEvent(eventId: string, providerId: string) {
+// `actor` is who removed the line (recorded in the audit snapshot).
+export async function removeProviderFromEvent(eventId: string, providerId: string, actor: AuditPerson) {
   const row = await prisma.eventProvider.findUnique({
     where: { eventId_providerId: { eventId, providerId } },
     include: { provider: true, event: { select: { name: true } } },
@@ -71,6 +73,8 @@ export async function removeProviderFromEvent(eventId: string, providerId: strin
         paid: row.paid,
         paidAt: row.paidAt,
         originalCreatedAt: row.createdAt,
+        actorUserId: actor.id,
+        actorName: actor.name,
       },
     }),
     prisma.eventProvider.delete({

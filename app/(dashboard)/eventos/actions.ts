@@ -23,6 +23,7 @@ import { addProviderToEvent } from "@/lib/events/eventProviderLines";
 import { addStaffToEvent } from "@/lib/events/eventStaffLines";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import { recordAudit } from "@/lib/audit/auditLog";
 import type { ApprovalInput } from "@/lib/auth/schema";
 
 type EventLines = {
@@ -127,7 +128,14 @@ export async function deleteEventAction(id: string, approval: ApprovalInput): Pr
   const approved = await requireApprovedPermission("evento.eliminar", approval);
   if (!approved.ok) return approved;
   try {
-    await deleteEvent(id);
+    const deleted = await deleteEvent(id);
+    await recordAudit({
+      action: "evento.eliminar",
+      entityType: "evento",
+      entityId: id,
+      entityLabel: deleted.name,
+      actors: { actor: approved.user, approver: approved.approver },
+    });
   } catch (e) {
     // Only a clean event is deletable; surface the reason in the confirm dialog.
     if (e instanceof EventNotCleanError) return { ok: false, error: e.message };
@@ -150,10 +158,18 @@ export async function cancelEventAction(
   if (!reason.success) return { ok: false, error: reason.error.issues[0].message };
 
   try {
-    await cancelEvent(id, {
+    const cancelled = await cancelEvent(id, {
       reason: reason.data,
       cancelledById: approved.user.id,
       approvedById: approved.approver.id,
+    });
+    await recordAudit({
+      action: "evento.cancelar",
+      entityType: "evento",
+      entityId: id,
+      entityLabel: cancelled.name,
+      detail: reason.data,
+      actors: { actor: approved.user, approver: approved.approver },
     });
   } catch (e) {
     if (e instanceof EventNotCancellableError) return { ok: false, error: e.message };

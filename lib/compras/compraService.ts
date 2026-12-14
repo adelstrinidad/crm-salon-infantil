@@ -6,6 +6,7 @@ import { computeCompraTotal } from "./calc";
 import { parseCompraSort } from "./listFilters";
 import { applyStockMovement } from "@/lib/stock/stockService";
 import { postReversal, type ReversalInput } from "@/lib/pagos/pagosService";
+import type { AuditActors } from "@/lib/audit/actors";
 
 // Record a purchase. Atomically: create the Compra + its lines, and raise each
 // line's insumo stock by the purchased qty. The total is derived from the lines
@@ -171,7 +172,8 @@ export async function settleCompraPayment(
 // amount is the original movement's, never recomputed.
 export async function reverseCompraPayment(
   compraId: string,
-  reversal: ReversalInput
+  reversal: ReversalInput,
+  actors: AuditActors
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const compra = await prisma.compra.findUnique({
     where: { id: compraId },
@@ -192,6 +194,7 @@ export async function reverseCompraPayment(
     description: `Reversión de pago — Compra ${compra.proveedor.name}`,
     originalPaidAt: compra.paidAt ?? compra.paidMovement.date,
     reversal,
+    actors,
     clearLine: (tx) =>
       tx.compra.update({
         where: { id: compraId },

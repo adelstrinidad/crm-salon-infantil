@@ -26,7 +26,7 @@ export async function anularPagoAction(input: {
   reason: string;
   reasonText?: string;
 }): Promise<{ ok: true; approver: Approver } | { ok: false; error: string }> {
-  await requirePermission("pago.anular");
+  const user = await requirePermission("pago.anular");
 
   const parsed = reversalSchema.safeParse(input);
   if (!parsed.success) {
@@ -39,9 +39,10 @@ export async function anularPagoAction(input: {
   const { approver } = approval;
 
   const reversal: ReversalInput = { reason, reasonText };
+  const actors = { actor: user, approver };
 
   if (kind === "compra") {
-    const result = await reverseCompraPayment(id, reversal);
+    const result = await reverseCompraPayment(id, reversal, actors);
     if (!result.ok) return result;
     revalidatePath("/pagos/proveedores");
     revalidatePath("/compras");
@@ -52,10 +53,10 @@ export async function anularPagoAction(input: {
 
   const result =
     kind === "service"
-      ? await reverseServicePayment(id, reversal)
+      ? await reverseServicePayment(id, reversal, actors)
       : kind === "staff"
-        ? await reverseStaffPayment(id, reversal)
-        : await reverseProviderPayment(id, reversal);
+        ? await reverseStaffPayment(id, reversal, actors)
+        : await reverseProviderPayment(id, reversal, actors);
   if (!result.ok) return result;
 
   revalidatePath(kind === "staff" ? "/pagos/personal" : "/pagos/prestadores");

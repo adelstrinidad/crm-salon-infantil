@@ -1,5 +1,6 @@
 // Manage EventService join records and compute financial summary.
 import { prisma } from "@/lib/prisma";
+import type { AuditPerson } from "@/lib/audit/actors";
 
 export async function getEventWithServices(id: string) {
   return prisma.event.findUniqueOrThrow({
@@ -23,7 +24,8 @@ export async function addServiceToEvent(eventId: string, serviceId: string, qty 
 
 // Remove a service from an event. Snapshots the line (owed = service.cost × qty)
 // into RemovedEventLine and deletes the live row in one transaction.
-export async function removeServiceFromEvent(eventId: string, serviceId: string) {
+// `actor` is who removed the line (recorded in the audit snapshot).
+export async function removeServiceFromEvent(eventId: string, serviceId: string, actor: AuditPerson) {
   const row = await prisma.eventService.findUnique({
     where: { eventId_serviceId: { eventId, serviceId } },
     include: { service: true, event: { select: { name: true } } },
@@ -41,6 +43,8 @@ export async function removeServiceFromEvent(eventId: string, serviceId: string)
         paid: row.paid,
         paidAt: row.paidAt,
         originalCreatedAt: row.createdAt,
+        actorUserId: actor.id,
+        actorName: actor.name,
       },
     }),
     prisma.eventService.delete({

@@ -67,7 +67,7 @@ export async function removeConsumoAction(
   consumoId: string,
   removal: ConsumoRemovalInput
 ): Promise<ApprovedResult> {
-  await requirePermission("consumo.anular");
+  const user = await requirePermission("consumo.anular");
   const parsed = consumoRemovalInputSchema.safeParse(removal);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
@@ -78,10 +78,11 @@ export async function removeConsumoAction(
   if (!approval.ok) return { ok: false, error: approval.error };
 
   try {
-    await removeConsumo(consumoId, {
-      reason: parsed.data.reason,
-      reasonText: parsed.data.reasonText,
-    });
+    await removeConsumo(
+      consumoId,
+      { reason: parsed.data.reason, reasonText: parsed.data.reasonText },
+      { actor: user, approver: approval.approver }
+    );
   } catch (e) {
     return fail(e, "No se pudo anular el consumo");
   }

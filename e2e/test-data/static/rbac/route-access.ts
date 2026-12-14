@@ -28,12 +28,12 @@ export const ROUTE_ACCESS_BY_ROLE = {
   personal: {
     visibleNav: PERSONAL_NAV,
     hiddenNav: hiddenFrom(PERSONAL_NAV),
-    deniedRoutes: [Routes.REPORTES, Routes.CLIENTES, Routes.EVENTOS_NUEVO, Routes.FINANZAS],
+    deniedRoutes: [Routes.REPORTES, Routes.CLIENTES, Routes.EVENTOS_NUEVO, Routes.FINANZAS, Routes.AUDITORIA],
   },
   supervisor: {
     visibleNav: SUPERVISOR_NAV,
     hiddenNav: hiddenFrom(SUPERVISOR_NAV),
-    deniedRoutes: [Routes.FINANZAS, Routes.PAGOS_PRESTADORES, Routes.REPORTES, Routes.USUARIOS],
+    deniedRoutes: [Routes.FINANZAS, Routes.PAGOS_PRESTADORES, Routes.REPORTES, Routes.USUARIOS, Routes.AUDITORIA],
   },
   admin: {
     visibleNav: ALL_NAV,

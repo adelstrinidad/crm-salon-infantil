@@ -10,6 +10,7 @@ import { tableLabel } from "./schema";
 import { reasonRestoresStock, removalReasonLabel, type RemovalReason } from "./removalReasons";
 import type { ConsumoInput, ConsumoPagoValues } from "./schema";
 import type { EventState } from "@/lib/events/schema";
+import { actorColumns, type AuditActors } from "@/lib/audit/actors";
 
 // Only a confirmed booking can start running. Quotes, suspended and closed
 // events have nothing to capture; EN_CURSO means it already started.
@@ -73,6 +74,7 @@ export async function addConsumo(eventId: string, data: ConsumoInput) {
 export async function removeConsumo(
   consumoId: string,
   removal: { reason: RemovalReason; reasonText?: string },
+  actors: AuditActors,
 ) {
   const consumo = await prisma.eventConsumo.findUniqueOrThrow({
     where: { id: consumoId },
@@ -99,6 +101,7 @@ export async function removeConsumo(
         payerType: consumo.payerType,
         payerLabel: consumo.payerLabel,
         originalCreatedAt: consumo.createdAt,
+        ...actorColumns(actors),
       },
     });
     await tx.eventConsumo.delete({ where: { id: consumoId } });

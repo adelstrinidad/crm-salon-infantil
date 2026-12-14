@@ -3,6 +3,7 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import type { MovementFormValues } from "@/lib/finanzas/schema";
 import { staffLineCost } from "@/lib/staff/hours";
 import type { ReversalReason } from "./reversalReasons";
+import { actorColumns, type AuditActors } from "@/lib/audit/actors";
 
 // Settlement result for the pago actions: `eventId` (when the line belongs to
 // an event) lets the action revalidate the event's pages.
@@ -292,6 +293,7 @@ export type ReversalContext = {
   description: string;
   originalPaidAt: Date;
   reversal: ReversalInput;
+  actors: AuditActors;
   clearLine: (tx: Prisma.TransactionClient) => Promise<unknown>;
 };
 
@@ -322,6 +324,7 @@ export async function postReversal(ctx: ReversalContext): Promise<void> {
         originalMovementId: ctx.movement.id,
         reversalMovementId: compensating.id,
         originalPaidAt: ctx.originalPaidAt,
+        ...actorColumns(ctx.actors),
       },
     });
   });
@@ -329,7 +332,8 @@ export async function postReversal(ctx: ReversalContext): Promise<void> {
 
 export async function reverseProviderPayment(
   eventProviderId: string,
-  reversal: ReversalInput
+  reversal: ReversalInput,
+  actors: AuditActors
 ): Promise<SettleResult> {
   const line = await prisma.eventProvider.findUnique({
     where: { id: eventProviderId },
@@ -350,6 +354,7 @@ export async function reverseProviderPayment(
     description: `Reversión de pago ${line.provider.name} — ${line.event.name}`,
     originalPaidAt: line.paidAt ?? line.paidMovement.date,
     reversal,
+    actors,
     clearLine: (tx) =>
       tx.eventProvider.update({
         where: { id: eventProviderId },
@@ -361,7 +366,8 @@ export async function reverseProviderPayment(
 
 export async function reverseServicePayment(
   eventServiceId: string,
-  reversal: ReversalInput
+  reversal: ReversalInput,
+  actors: AuditActors
 ): Promise<SettleResult> {
   const line = await prisma.eventService.findUnique({
     where: { id: eventServiceId },
@@ -383,6 +389,7 @@ export async function reverseServicePayment(
     description: `Reversión de pago ${entityName} — ${line.service.name} — ${line.event.name}`,
     originalPaidAt: line.paidAt ?? line.paidMovement.date,
     reversal,
+    actors,
     clearLine: (tx) =>
       tx.eventService.update({
         where: { id: eventServiceId },
@@ -394,7 +401,8 @@ export async function reverseServicePayment(
 
 export async function reverseStaffPayment(
   eventStaffId: string,
-  reversal: ReversalInput
+  reversal: ReversalInput,
+  actors: AuditActors
 ): Promise<SettleResult> {
   const line = await prisma.eventStaff.findUnique({
     where: { id: eventStaffId },
@@ -415,6 +423,7 @@ export async function reverseStaffPayment(
     description: `Reversión de pago personal — ${line.staff.name} (${line.event.name})`,
     originalPaidAt: line.paidAt ?? line.paidMovement.date,
     reversal,
+    actors,
     clearLine: (tx) =>
       tx.eventStaff.update({
         where: { id: eventStaffId },

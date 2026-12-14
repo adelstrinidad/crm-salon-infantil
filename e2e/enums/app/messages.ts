@@ -80,4 +80,5 @@ export enum NavLabel {
   PAGO_PROVEEDORES = "Pago proveedores",
   REPORTES = "Reportes",
   USUARIOS = "Usuarios",
+  AUDITORIA = "Auditoría",
 }

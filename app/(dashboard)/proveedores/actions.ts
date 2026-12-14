@@ -5,6 +5,7 @@ import { proveedorSchema, ProveedorFormValues } from "@/lib/proveedores/schema";
 import { createProveedor, updateProveedor, deleteProveedor } from "@/lib/proveedores/proveedorService";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import { recordAudit } from "@/lib/audit/auditLog";
 import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -30,7 +31,14 @@ export async function updateProveedorAction(id: string, data: ProveedorFormValue
 export async function deleteProveedorAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
   const approved = await requireApprovedPermission("catalogo.eliminar", approval);
   if (!approved.ok) return approved;
-  await deleteProveedor(id);
+  const deleted = await deleteProveedor(id);
+  await recordAudit({
+    action: "catalogo.eliminar",
+    entityType: "proveedor",
+    entityId: id,
+    entityLabel: deleted.name,
+    actors: { actor: approved.user, approver: approved.approver },
+  });
   revalidatePath("/proveedores");
   return { ok: true };
 }

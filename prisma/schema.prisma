@@ -423,6 +423,13 @@ model RemovedConsumo {
   payerLabel        String?
   originalCreatedAt DateTime // the removed line's createdAt
   removedAt         DateTime @default(now())
+  // Who (RBAC F5). Snapshots like the rest of the row — no FK, so the audit
+  // survives a user being removed. Null on rows written before F5: that was
+  // never recorded (shared account / shared code), shown as "sin registro".
+  actorUserId       String?
+  actorName         String?
+  approvedByUserId  String?
+  approvedByName    String?
 
   @@index([eventId])
   @@index([reason])
@@ -445,6 +452,11 @@ model RemovedEventLine {
   paidAt            DateTime?
   originalCreatedAt DateTime  // the removed line's createdAt
   removedAt         DateTime  @default(now())
+  // Who (RBAC F5). Snapshots like the rest of the row — no FK, so the audit
+  // survives a user being removed. Null on rows written before F5: that was
+  // never recorded (shared account / shared code), shown as "sin registro".
+  actorUserId       String?
+  actorName         String?
 
   @@index([kind])
   @@index([eventId])
@@ -469,10 +481,38 @@ model ReversedPayment {
   reversalMovementId String // the compensating INGRESO that was posted (snapshot)
   originalPaidAt   DateTime // when the line had been paid
   reversedAt       DateTime @default(now())
+  // Who (RBAC F5). Snapshots like the rest of the row — no FK, so the audit
+  // survives a user being removed. Null on rows written before F5: that was
+  // never recorded (shared account / shared code), shown as "sin registro".
+  actorUserId       String?
+  actorName         String?
+  approvedByUserId  String?
+  approvedByName    String?
 
   @@index([kind])
   @@index([eventId])
   @@index([reason])
+}
+
+// ─── Audit: general log ───────────────────────────────────────────────────────
+// Append-only record of the sensitive operations that have no audit table of
+// their own: approval-gated deletes and edits, event cancellations, and user
+// management. Snapshots only (no FKs), like the other audit tables.
+model AuditLog {
+  id               String   @id @default(cuid())
+  at               DateTime @default(now())
+  action           String   // key, e.g. "evento.eliminar", "usuario.rol" (lib/audit/actions.ts)
+  entityType       String   // "evento" | "cliente" | "servicio" | … | "usuario"
+  entityId         String
+  entityLabel      String   // human-readable snapshot (name, description…)
+  detail           String?  // short extra context (e.g. "PERSONAL → SUPERVISOR", a reason)
+  actorUserId      String
+  actorName        String
+  approvedByUserId String?
+  approvedByName   String?
+
+  @@index([at])
+  @@index([action])
 }
 
 // ─── Auth: admin user ─────────────────────────────────────────────────────────
