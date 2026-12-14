@@ -33,6 +33,7 @@ export const ROUTE_ACCESS: Readonly<Record<string, readonly UserRole[]>> = {
   "/pagos": ADMIN_ONLY,
   "/reportes": ADMIN_ONLY,
   "/usuarios": ADMIN_ONLY,
+  "/auditoria": ADMIN_ONLY,
 };
 
 // A screen nobody mapped yet stays closed to everyone but ADMIN, so adding a

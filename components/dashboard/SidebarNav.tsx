@@ -19,6 +19,7 @@ import {
   Receipt,
   BarChart3,
   ShieldCheck,
+  History,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@/lib/auth/roles";
@@ -64,7 +65,10 @@ const groups: NavGroup[] = [
   },
   {
     label: "Administración",
-    items: [{ href: "/usuarios", label: "Usuarios", icon: ShieldCheck }],
+    items: [
+      { href: "/usuarios", label: "Usuarios", icon: ShieldCheck },
+      { href: "/auditoria", label: "Auditoría", icon: History },
+    ],
   },
 ];
 

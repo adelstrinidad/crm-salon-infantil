@@ -2,6 +2,7 @@
 // log estimated vs real working time, and track per-assignment payment.
 import { prisma } from "@/lib/prisma";
 import { staffLineCost, effectiveMinutes } from "@/lib/staff/hours";
+import type { AuditPerson } from "@/lib/audit/actors";
 
 // Assign a staff member to an event with an estimated number of minutes.
 // Upsert so re-adding updates the estimate instead of erroring on the unique
@@ -21,7 +22,8 @@ export async function addStaffToEvent(
 // Remove a staff assignment from an event. Snapshots the line (owed =
 // staffLineCost over the effective minutes) into RemovedEventLine and deletes
 // the live row in one transaction.
-export async function removeStaffFromEvent(eventId: string, staffId: string) {
+// `actor` is who removed the line (recorded in the audit snapshot).
+export async function removeStaffFromEvent(eventId: string, staffId: string, actor: AuditPerson) {
   const row = await prisma.eventStaff.findUnique({
     where: { eventId_staffId: { eventId, staffId } },
     include: { staff: true, event: { select: { name: true } } },
@@ -43,6 +45,8 @@ export async function removeStaffFromEvent(eventId: string, staffId: string) {
         paid: row.paid,
         paidAt: row.paidAt,
         originalCreatedAt: row.createdAt,
+        actorUserId: actor.id,
+        actorName: actor.name,
       },
     }),
     prisma.eventStaff.delete({

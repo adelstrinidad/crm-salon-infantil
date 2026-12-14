@@ -14,8 +14,8 @@ export async function addServiceAction(eventId: string, serviceId: string, qty: 
 }
 
 export async function removeServiceAction(eventId: string, serviceId: string) {
-  await requirePermission("evento.lineas");
-  await removeServiceFromEvent(eventId, serviceId);
+  const user = await requirePermission("evento.lineas");
+  await removeServiceFromEvent(eventId, serviceId, user);
   await recomputeEventTotalPrice(eventId);
   revalidatePath(`/eventos/${eventId}/editar`);
   revalidatePath(`/eventos/${eventId}`);

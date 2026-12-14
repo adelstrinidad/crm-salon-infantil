@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { resetDb, makeEvent, makeProvider } from "./setup/db";
+import { resetDb, makeEvent, makeProvider, TEST_ACTOR } from "./setup/db";
 import {
   addProviderToEvent,
   setProviderCost,
@@ -66,7 +66,7 @@ describe("per-event provider cost (always explicit)", () => {
     const e = await makeEvent();
     const p = await makeProvider({ cost: 0 });
     await addProviderToEvent(e.id, p.id, 50_000);
-    await removeProviderFromEvent(e.id, p.id);
+    await removeProviderFromEvent(e.id, p.id, TEST_ACTOR);
     expect(await getProviderPayments({ providerId: p.id })).toHaveLength(0);
   });
 });

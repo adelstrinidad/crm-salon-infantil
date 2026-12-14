@@ -8,7 +8,9 @@ export { prisma };
 //   Movement → eventId/accountId    EventService/Bonificado/Provider → eventId/serviceId/providerId
 //   Event → clientId                 Service → prestadorId (Provider)
 export async function resetDb() {
+  await prisma.auditLog.deleteMany();
   await prisma.removedEventLine.deleteMany();
+  await prisma.removedConsumo.deleteMany();
   await prisma.reversedPayment.deleteMany();
   await prisma.movement.deleteMany();
   await prisma.eventConsumo.deleteMany();
@@ -214,3 +216,8 @@ export function makeMovement(
     },
   });
 }
+
+// Who an audited service call is attributed to, for tests that exercise the
+// service directly (the audit columns are snapshots — no real user needed).
+export const TEST_ACTOR = { id: "test-actor", name: "Actor de test" };
+export const TEST_ACTORS = { actor: TEST_ACTOR, approver: TEST_ACTOR };

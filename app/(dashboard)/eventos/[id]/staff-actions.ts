@@ -31,8 +31,8 @@ export async function addStaffAction(
 }
 
 export async function removeStaffAction(eventId: string, staffId: string): Promise<ActionResult> {
-  await requirePermission("evento.lineas");
-  await removeStaffFromEvent(eventId, staffId);
+  const user = await requirePermission("evento.lineas");
+  await removeStaffFromEvent(eventId, staffId, user);
   revalidateEvent(eventId);
   return { ok: true };
 }

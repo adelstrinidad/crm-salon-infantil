@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { resetDb, makeStaff, makeEvent, makeService } from "./setup/db";
+import { resetDb, makeStaff, makeEvent, makeService, TEST_ACTOR } from "./setup/db";
 import { listStaffFiltered } from "@/lib/staff/staffService";
 import {
   addStaffToEvent,
@@ -155,7 +155,7 @@ describe("event staff assignment + financials", () => {
 
     const bob = await makeStaff({ name: "Bob" });
     await addStaffToEvent(event.id, bob.id, 60);
-    await removeStaffFromEvent(event.id, bob.id);
+    await removeStaffFromEvent(event.id, bob.id, TEST_ACTOR);
     full = await getEventWithAll(event.id);
     expect(full.staff.map((l) => l.staffId)).toEqual([ana.id]);
   });

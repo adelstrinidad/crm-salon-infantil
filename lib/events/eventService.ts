@@ -133,6 +133,7 @@ export async function cancelEvent(
     },
   });
   if (updated.count === 0) throw new EventNotCancellableError();
+  return prisma.event.findUniqueOrThrow({ where: { id }, select: { id: true, name: true } });
 }
 
 // Thrown by deleteEvent when an event is not "clean" enough to remove. The

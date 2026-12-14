@@ -5,10 +5,12 @@ import { accountFormInputSchema, movementSchema } from "@/lib/finanzas/schema";
 import type { AccountFormInput, MovementFormInput } from "@/lib/finanzas/schema";
 import {
   createAccount, updateAccount, deleteAccount,
-  createMovement, updateMovement, deleteMovement,
+  createMovement, updateMovement, deleteMovement, getMovement,
 } from "@/lib/finanzas/finanzasService";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import { recordAudit } from "@/lib/audit/auditLog";
+import { movementAuditLabel } from "@/lib/audit/labels";
 import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -58,7 +60,16 @@ export async function updateMovementAction(
   if (!approved.ok) return approved;
   const parsed = movementSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  await updateMovement(id, parsed.data);
+  const before = await getMovement(id);
+  const after = await updateMovement(id, parsed.data);
+  await recordAudit({
+    action: "movimiento.editar",
+    entityType: "movimiento",
+    entityId: id,
+    entityLabel: movementAuditLabel(after),
+    detail: `antes: ${movementAuditLabel(before)}`,
+    actors: { actor: approved.user, approver: approved.approver },
+  });
   revalidatePath("/finanzas");
   revalidatePath("/finanzas/movimientos");
   return { ok: true };
@@ -67,7 +78,14 @@ export async function updateMovementAction(
 export async function deleteMovementAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
   const approved = await requireApprovedPermission("movimiento.eliminar", approval);
   if (!approved.ok) return approved;
-  await deleteMovement(id);
+  const deleted = await deleteMovement(id);
+  await recordAudit({
+    action: "movimiento.eliminar",
+    entityType: "movimiento",
+    entityId: id,
+    entityLabel: movementAuditLabel(deleted),
+    actors: { actor: approved.user, approver: approved.approver },
+  });
   revalidatePath("/finanzas");
   revalidatePath("/finanzas/movimientos");
   return { ok: true };

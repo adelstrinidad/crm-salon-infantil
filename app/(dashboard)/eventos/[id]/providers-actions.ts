@@ -53,8 +53,8 @@ export async function setProviderCostAction(
 }
 
 export async function removeProviderAction(eventId: string, providerId: string): Promise<ActionResult> {
-  await requirePermission("evento.lineas");
-  await removeProviderFromEvent(eventId, providerId);
+  const user = await requirePermission("evento.lineas");
+  await removeProviderFromEvent(eventId, providerId, user);
   revalidateEvent(eventId);
   return { ok: true };
 }

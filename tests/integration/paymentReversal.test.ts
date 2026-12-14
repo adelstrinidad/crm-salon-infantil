@@ -1,15 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  prisma,
-  resetDb,
-  makeEvent,
-  makeProvider,
-  makeService,
-  makeStaff,
-  makeProveedor,
-  makeInsumo,
-  makeAccount,
-} from "./setup/db";
+import { prisma, resetDb, makeEvent, makeProvider, makeService, makeStaff, makeProveedor, makeInsumo, makeAccount, TEST_ACTORS } from "./setup/db";
 import {
   settleProviderPayment,
   settleServicePayment,
@@ -82,7 +72,7 @@ describe("reverseProviderPayment", () => {
     const account = await makeAccount();
     await settleProviderPayment(link.id, account.id);
 
-    const result = await reverseProviderPayment(link.id, reason);
+    const result = await reverseProviderPayment(link.id, reason, TEST_ACTORS);
 
     expect(result).toEqual({ ok: true, eventId: event.id });
 
@@ -128,14 +118,14 @@ describe("reverseProviderPayment", () => {
     // Someone edits the per-event cost afterwards.
     await prisma.eventProvider.update({ where: { id: link.id }, data: { cost: 999999 } });
 
-    await reverseProviderPayment(link.id, reason);
+    await reverseProviderPayment(link.id, reason, TEST_ACTORS);
     const ingreso = await prisma.movement.findFirstOrThrow({ where: { type: "INGRESO" } });
     expect(ingreso.amount).toBe(50000); // the amount paid, not the new cost
   });
 
   it("rejects a line that is not paid (nothing to reverse)", async () => {
     const { link } = await eventWithProvider();
-    const result = await reverseProviderPayment(link.id, reason);
+    const result = await reverseProviderPayment(link.id, reason, TEST_ACTORS);
     expect(result).toEqual({ ok: false, error: "El pago no está registrado" });
     expect(await prisma.movement.findMany()).toHaveLength(0);
     expect(await prisma.reversedPayment.findMany()).toHaveLength(0);
@@ -145,15 +135,15 @@ describe("reverseProviderPayment", () => {
     const { link } = await eventWithProvider();
     const account = await makeAccount();
     await settleProviderPayment(link.id, account.id);
-    await reverseProviderPayment(link.id, reason);
+    await reverseProviderPayment(link.id, reason, TEST_ACTORS);
 
-    const again = await reverseProviderPayment(link.id, reason);
+    const again = await reverseProviderPayment(link.id, reason, TEST_ACTORS);
     expect(again).toEqual({ ok: false, error: "El pago no está registrado" });
     expect(await prisma.reversedPayment.findMany()).toHaveLength(1);
   });
 
   it("rejects an unknown line", async () => {
-    expect(await reverseProviderPayment("nope", reason)).toEqual({
+    expect(await reverseProviderPayment("nope", reason, TEST_ACTORS)).toEqual({
       ok: false,
       error: "Asignación no encontrada",
     });
@@ -164,7 +154,7 @@ describe("reverseProviderPayment", () => {
     const account = await makeAccount();
     await settleProviderPayment(link.id, account.id);
 
-    await reverseProviderPayment(link.id, { reason: "otro", reasonText: "ajuste manual" });
+    await reverseProviderPayment(link.id, { reason: "otro", reasonText: "ajuste manual" }, TEST_ACTORS);
     const audit = await prisma.reversedPayment.findFirstOrThrow();
     expect(audit.reason).toBe("otro");
     expect(audit.reasonText).toBe("ajuste manual");
@@ -177,7 +167,7 @@ describe("reverseStaffPayment", () => {
     const account = await makeAccount();
     await settleStaffPayment(link.id, account.id); // 1250000
 
-    const result = await reverseStaffPayment(link.id, reason);
+    const result = await reverseStaffPayment(link.id, reason, TEST_ACTORS);
 
     expect(result).toEqual({ ok: true, eventId: event.id });
     const row = await prisma.eventStaff.findUniqueOrThrow({ where: { id: link.id } });
@@ -197,7 +187,7 @@ describe("reverseServicePayment", () => {
     const account = await makeAccount();
     await settleServicePayment(link.id, account.id); // 30000 × 2
 
-    const result = await reverseServicePayment(link.id, reason);
+    const result = await reverseServicePayment(link.id, reason, TEST_ACTORS);
 
     expect(result).toEqual({ ok: true, eventId: event.id });
     const row = await prisma.eventService.findUniqueOrThrow({ where: { id: link.id } });
@@ -215,7 +205,7 @@ describe("reverseCompraPayment", () => {
     const account = await makeAccount();
     const { prov, compra } = await paidCompra(account.id);
 
-    const result = await reverseCompraPayment(compra.id, reason);
+    const result = await reverseCompraPayment(compra.id, reason, TEST_ACTORS);
 
     expect(result).toEqual({ ok: true });
     const row = await prisma.compra.findUniqueOrThrow({ where: { id: compra.id } });
@@ -246,7 +236,7 @@ describe("reverseCompraPayment", () => {
       date: new Date("2026-06-10T12:00:00"),
       lines: [{ insumoId: insumo.id, qty: 1, unitCost: 800 }],
     });
-    expect(await reverseCompraPayment(compra.id, reason)).toEqual({
+    expect(await reverseCompraPayment(compra.id, reason, TEST_ACTORS)).toEqual({
       ok: false,
       error: "El pago no está registrado",
     });

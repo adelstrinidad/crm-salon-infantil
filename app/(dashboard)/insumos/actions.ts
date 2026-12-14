@@ -7,6 +7,7 @@ import { stockAdjustSchema, type StockAdjustInput } from "@/lib/stock/schema";
 import { adjustStock } from "@/lib/stock/stockService";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
+import { recordAudit } from "@/lib/audit/auditLog";
 import type { ApprovalInput } from "@/lib/auth/schema";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -32,7 +33,14 @@ export async function updateInsumoAction(id: string, data: InsumoFormInput): Pro
 export async function deleteInsumoAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
   const approved = await requireApprovedPermission("catalogo.eliminar", approval);
   if (!approved.ok) return approved;
-  await deleteInsumo(id);
+  const deleted = await deleteInsumo(id);
+  await recordAudit({
+    action: "catalogo.eliminar",
+    entityType: "insumo",
+    entityId: id,
+    entityLabel: deleted.name,
+    actors: { actor: approved.user, approver: approved.approver },
+  });
   revalidatePath("/insumos");
   return { ok: true };
 }

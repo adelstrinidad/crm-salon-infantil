@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { resetDb, makeEvent, makeService, makeProvider } from "./setup/db";
+import { resetDb, makeEvent, makeService, makeProvider, TEST_ACTOR } from "./setup/db";
 import { recomputeEventTotalPrice, getEvent } from "@/lib/events/eventService";
 import { addServiceToEvent, removeServiceFromEvent } from "@/lib/events/eventServiceLines";
 import { addBonificadoToEvent, removeBonificadoFromEvent } from "@/lib/events/eventBonificadoLines";
@@ -63,7 +63,7 @@ describe("recomputeEventTotalPrice", () => {
     await removeBonificadoFromEvent(e.id, b.id);
     expect(await recomputeEventTotalPrice(e.id)).toBe(15_000);
 
-    await removeServiceFromEvent(e.id, b.id);
+    await removeServiceFromEvent(e.id, b.id, TEST_ACTOR);
     expect(await recomputeEventTotalPrice(e.id)).toBe(10_000);
   });
 });

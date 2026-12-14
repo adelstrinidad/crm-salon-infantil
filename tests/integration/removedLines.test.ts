@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { prisma, resetDb, makeEvent, makeProvider, makeService, makeStaff } from "./setup/db";
+import { prisma, resetDb, makeEvent, makeProvider, makeService, makeStaff, TEST_ACTOR } from "./setup/db";
 import { addProviderToEvent, removeProviderFromEvent } from "@/lib/events/eventProviderLines";
 import { addServiceToEvent, removeServiceFromEvent } from "@/lib/events/eventServiceLines";
 import { addStaffToEvent, removeStaffFromEvent } from "@/lib/events/eventStaffLines";
@@ -18,7 +18,7 @@ describe("removeProviderFromEvent — audit snapshot", () => {
     const provider = await makeProvider({ name: "DJ Luis", role: "DJ", cost: 50000 });
     await addProviderToEvent(event.id, provider.id); // cost snapshotted = 50000
 
-    await removeProviderFromEvent(event.id, provider.id);
+    await removeProviderFromEvent(event.id, provider.id, TEST_ACTOR);
 
     expect(await prisma.eventProvider.count()).toBe(0);
     const rows = await getRemovedPayments({ kinds: ["provider"] });
@@ -38,7 +38,7 @@ describe("removeProviderFromEvent — audit snapshot", () => {
   it("is a no-op when the line does not exist", async () => {
     const event = await makeEvent();
     const provider = await makeProvider();
-    const res = await removeProviderFromEvent(event.id, provider.id);
+    const res = await removeProviderFromEvent(event.id, provider.id, TEST_ACTOR);
     expect(res).toBeNull();
     expect(await getRemovedPayments({ kinds: ["provider"] })).toHaveLength(0);
   });
@@ -50,7 +50,7 @@ describe("removeServiceFromEvent — audit snapshot", () => {
     const service = await makeService({ name: "Catering", cost: 30000 });
     await addServiceToEvent(event.id, service.id, 2);
 
-    await removeServiceFromEvent(event.id, service.id);
+    await removeServiceFromEvent(event.id, service.id, TEST_ACTOR);
 
     expect(await prisma.eventService.count()).toBe(0);
     const rows = await getRemovedPayments({ kinds: ["service"] });
@@ -70,7 +70,7 @@ describe("removeStaffFromEvent — audit snapshot", () => {
     const staff = await makeStaff({ name: "Ana Mozo", role: "Mozo", hourlyRate: 200000 });
     await addStaffToEvent(event.id, staff.id, 300); // est 300 min (5h)
 
-    await removeStaffFromEvent(event.id, staff.id);
+    await removeStaffFromEvent(event.id, staff.id, TEST_ACTOR);
 
     expect(await prisma.eventStaff.count()).toBe(0);
     const rows = await getRemovedPayments({ kinds: ["staff"] });
@@ -91,8 +91,8 @@ describe("getRemovedPayments — kind filter", () => {
     const staff = await makeStaff({ hourlyRate: 100000 });
     await addProviderToEvent(event.id, provider.id);
     await addStaffToEvent(event.id, staff.id, 60);
-    await removeProviderFromEvent(event.id, provider.id);
-    await removeStaffFromEvent(event.id, staff.id);
+    await removeProviderFromEvent(event.id, provider.id, TEST_ACTOR);
+    await removeStaffFromEvent(event.id, staff.id, TEST_ACTOR);
 
     expect(await getRemovedPayments({ kinds: ["provider"] })).toHaveLength(1);
     expect(await getRemovedPayments({ kinds: ["staff"] })).toHaveLength(1);

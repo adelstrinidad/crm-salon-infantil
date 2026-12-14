@@ -55,6 +55,8 @@ Each ADMIN and SUPERVISOR has their **own** approval code (`User.approvalCodeHas
 
 Set or rotate your own code at **/cuenta → Código de aprobación** (rotation asks for the current one). "¿Olvidaste el código?" emails a single-use link that resets only your own code.
 
+Every sensitive operation is audited with **who did it and who authorized it**: consumo voids, payment reversals and removed event lines (their own audit tables), plus approval-gated deletes and edits, event cancellations and user changes (`AuditLog`). ADMINs see them all at **/auditoria**; rows from before the audit existed show "sin registro".
+
 `MANAGER_CODE_HASH` in `.env` is a bootstrap: while no user has a code, the oldest active ADMIN adopts it. Escape hatch with shell access:
 
 ```bash
