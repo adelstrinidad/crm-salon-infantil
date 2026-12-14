@@ -15,6 +15,8 @@ import { SERVICE_SORT_OPTIONS, DEFAULT_SERVICE_SORT } from "@/lib/services/listF
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import { DeleteServiceButton } from "./DeleteServiceButton";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -27,6 +29,11 @@ type Props = {
 
 export default async function ServiciosPage({ searchParams }: Props) {
   const params = await searchParams;
+  const user = await requireSession();
+  // The supervisor reads the catalog; creating, editing, deleting and its costs
+  // are the owner's. UX only — the actions and edit screens are guarded too.
+  const canManage = canRole(user.role, "catalogo.editar");
+  const seesCosts = canRole(user.role, "ver.costos");
   const pageParams = parsePage(params.page, 15);
   const sort = params.sort || DEFAULT_SERVICE_SORT;
 
@@ -55,10 +62,12 @@ export default async function ServiciosPage({ searchParams }: Props) {
       <PageHeader
         title="Servicios"
         action={
-          <Link href="/servicios/nuevo" className={cn(buttonVariants())}>
+          canManage ? (
+            <Link href="/servicios/nuevo" className={cn(buttonVariants())}>
             <Plus className="size-4" />
             Nuevo servicio
           </Link>
+          ) : undefined
         }
       />
 
@@ -111,12 +120,12 @@ export default async function ServiciosPage({ searchParams }: Props) {
               <Link href="/servicios" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canManage ? (
               <Link href="/servicios/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo servicio
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -129,10 +138,10 @@ export default async function ServiciosPage({ searchParams }: Props) {
                   <th className="px-4 py-3 text-left font-medium">Nombre</th>
                   <th className="px-4 py-3 text-left font-medium">Descripción</th>
                   <th className="px-4 py-3 text-left font-medium">Prestador</th>
-                  <th className="px-4 py-3 text-left font-medium">Costo</th>
+                  {seesCosts && <th className="px-4 py-3 text-left font-medium">Costo</th>}
                   <th className="px-4 py-3 text-left font-medium">Precio</th>
-                  <th className="px-4 py-3 text-left font-medium">Ganancia</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  {seesCosts && <th className="px-4 py-3 text-left font-medium">Ganancia</th>}
+                  {canManage && <th className="px-4 py-3 text-right font-medium">Acciones</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -143,10 +152,11 @@ export default async function ServiciosPage({ searchParams }: Props) {
                       {s.description ?? "—"}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{s.prestador?.name ?? "—"}</td>
-                    <td className="px-4 py-3">{formatMoney(s.cost)}</td>
+                    {seesCosts && <td className="px-4 py-3">{formatMoney(s.cost)}</td>}
                     <td className="px-4 py-3">{formatMoney(s.price)}</td>
-                    <td className="px-4 py-3">{formatMoney(s.price - s.cost)}</td>
-                    <td className="px-4 py-3">
+                    {seesCosts && <td className="px-4 py-3">{formatMoney(s.price - s.cost)}</td>}
+                    {canManage && (
+<td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/servicios/${s.id}/editar`}
@@ -157,6 +167,7 @@ export default async function ServiciosPage({ searchParams }: Props) {
                         <DeleteServiceButton id={s.id} />
                       </div>
                     </td>
+)}
                   </tr>
                 ))}
               </tbody>
@@ -176,12 +187,13 @@ export default async function ServiciosPage({ searchParams }: Props) {
                     {s.prestador?.name ?? "Sin prestador"}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="text-muted-foreground">Costo {formatMoney(s.cost)}</span>
+                    {seesCosts && <span className="text-muted-foreground">Costo {formatMoney(s.cost)}</span>}
                     <span className="text-muted-foreground">Precio {formatMoney(s.price)}</span>
-                    <span className="font-medium">Ganancia {formatMoney(s.price - s.cost)}</span>
+                    {seesCosts && <span className="font-medium">Ganancia {formatMoney(s.price - s.cost)}</span>}
                   </div>
                 </div>
-                <div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
+                {canManage && (
+<div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
                   <Link
                     href={`/servicios/${s.id}/editar`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -190,6 +202,7 @@ export default async function ServiciosPage({ searchParams }: Props) {
                   </Link>
                   <DeleteServiceButton id={s.id} />
                 </div>
+)}
               </li>
             ))}
           </ul>

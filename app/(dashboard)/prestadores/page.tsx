@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import { DeleteProviderButton } from "./DeleteProviderButton";
 import type { Provider } from "@/app/generated/prisma/client";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = {
   searchParams: Promise<{
@@ -25,6 +27,11 @@ type Props = {
 
 export default async function PrestadoresPage({ searchParams }: Props) {
   const params = await searchParams;
+  const user = await requireSession();
+  // The supervisor reads the catalog; creating, editing, deleting and its costs
+  // are the owner's. UX only — the actions and edit screens are guarded too.
+  const canManage = canRole(user.role, "catalogo.editar");
+  const seesCosts = canRole(user.role, "ver.costos");
   const pageParams = parsePage(params.page, 15);
   const sort = params.sort || DEFAULT_PROVIDER_SORT;
 
@@ -48,10 +55,12 @@ export default async function PrestadoresPage({ searchParams }: Props) {
       <PageHeader
         title="Prestadores"
         action={
-          <Link href="/prestadores/nuevo" className={cn(buttonVariants())}>
+          canManage ? (
+            <Link href="/prestadores/nuevo" className={cn(buttonVariants())}>
             <Plus className="size-4" />
             Nuevo prestador
           </Link>
+          ) : undefined
         }
       />
 
@@ -95,12 +104,12 @@ export default async function PrestadoresPage({ searchParams }: Props) {
               <Link href="/prestadores" className={cn(buttonVariants({ variant: "outline" }))}>
                 Limpiar filtros
               </Link>
-            ) : (
+            ) : canManage ? (
               <Link href="/prestadores/nuevo" className={cn(buttonVariants())}>
                 <Plus className="size-4" />
                 Nuevo prestador
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -112,8 +121,8 @@ export default async function PrestadoresPage({ searchParams }: Props) {
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Nombre</th>
                   <th className="px-4 py-3 text-left font-medium">Rol</th>
-                  <th className="px-4 py-3 text-left font-medium">Costo/evento</th>
-                  <th className="px-4 py-3 text-right font-medium">Acciones</th>
+                  {seesCosts && <th className="px-4 py-3 text-left font-medium">Costo/evento</th>}
+                  {canManage && <th className="px-4 py-3 text-right font-medium">Acciones</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -121,10 +130,13 @@ export default async function PrestadoresPage({ searchParams }: Props) {
                   <tr key={p.id} className="hover:bg-muted/40 transition-colors">
                     <td className="px-4 py-3 font-medium">{p.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{p.role ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                    {seesCosts && (
+<td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {formatMoney(p.cost)}
                     </td>
-                    <td className="px-4 py-3">
+)}
+                    {canManage && (
+<td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/prestadores/${p.id}/editar`}
@@ -135,6 +147,7 @@ export default async function PrestadoresPage({ searchParams }: Props) {
                         <DeleteProviderButton id={p.id} />
                       </div>
                     </td>
+)}
                   </tr>
                 ))}
               </tbody>
@@ -154,10 +167,11 @@ export default async function PrestadoresPage({ searchParams }: Props) {
                     <p className="mt-0.5 text-sm text-muted-foreground truncate">
                       {p.role ?? "—"}
                     </p>
-                    <p className="mt-2 text-sm font-medium">{formatMoney(p.cost)}</p>
+                    {seesCosts && <p className="mt-2 text-sm font-medium">{formatMoney(p.cost)}</p>}
                   </div>
                 </div>
-                <div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
+                {canManage && (
+<div className="flex gap-2 border-t border-border/60 px-4 py-2.5">
                   <Link
                     href={`/prestadores/${p.id}/editar`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -166,6 +180,7 @@ export default async function PrestadoresPage({ searchParams }: Props) {
                   </Link>
                   <DeleteProviderButton id={p.id} />
                 </div>
+)}
               </li>
             ))}
           </ul>

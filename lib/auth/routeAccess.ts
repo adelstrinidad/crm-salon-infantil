@@ -22,11 +22,24 @@ export const ROUTE_ACCESS: Readonly<Record<string, readonly UserRole[]>> = {
   "/insumos": ALL,
   "/cuenta": ALL,
   "/clientes": ADMIN_AND_SUPERVISOR,
+  // The supervisor reads the catalog (to know what exists) but its create and
+  // edit screens move prices and costs — the owner's.
   "/servicios": ADMIN_AND_SUPERVISOR,
+  "/servicios/nuevo": ADMIN_ONLY,
+  "/servicios/[id]/editar": ADMIN_ONLY,
   "/tipos-evento": ADMIN_AND_SUPERVISOR,
+  "/tipos-evento/nuevo": ADMIN_ONLY,
+  "/tipos-evento/[id]/editar": ADMIN_ONLY,
   "/prestadores": ADMIN_AND_SUPERVISOR,
+  "/prestadores/nuevo": ADMIN_ONLY,
+  "/prestadores/[id]/editar": ADMIN_ONLY,
   "/personal": ADMIN_AND_SUPERVISOR,
-  "/finanzas/movimientos": ADMIN_AND_SUPERVISOR,
+  "/personal/nuevo": ADMIN_ONLY,
+  "/personal/[id]/editar": ADMIN_ONLY,
+  "/insumos/nuevo": ADMIN_ONLY,
+  "/insumos/[id]/editar": ADMIN_ONLY,
+  // The whole "zona contable" (accounts, movements, payments, reports) is the
+  // owner's; the supervisor sees an event's price, cobrado and saldo instead.
   "/proveedores": ADMIN_ONLY,
   "/compras": ADMIN_ONLY,
   "/finanzas": ADMIN_ONLY,

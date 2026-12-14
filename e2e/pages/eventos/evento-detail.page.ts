@@ -202,6 +202,23 @@ export class EventoDetailPage {
     await this.page.getByRole("button", { name: "Ver detalle de movimientos" }).click();
   }
 
+  /**
+   * A card heading on the detail page ("Contabilidad", "Precio y cobros",
+   * "Movimientos", …) — which ones render depends on the role.
+   * @param {string} name - Exact heading text.
+   * @returns {Locator}
+   */
+  sectionHeading(name: string): Locator {
+    return this.page.getByRole("heading", { name, exact: true });
+  }
+  get editarLink(): Locator {
+    return this.page.getByRole("link", { name: "Editar", exact: true });
+  }
+  /** Any cost or margin label of the owner-only accounting block. */
+  get costFigures(): Locator {
+    return this.page.getByText(/Costo total|Ganancia estimada|Costo prestadores/);
+  }
+
   get cancelarEventoButton(): Locator {
     return this.page.getByRole("button", { name: "Cancelar evento" });
   }

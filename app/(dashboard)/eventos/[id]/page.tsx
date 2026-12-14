@@ -43,7 +43,8 @@ function fmtDate(d: Date) {
 // Empty-state CTA: services / providers / staff are added on the edit page
 // (autosave pickers live there), so the button links there instead of
 // duplicating the pickers on this read-only detail page.
-function EditCta({ id, label, anchor }: { id: string; label: string; anchor: string }) {
+function EditCta({ id, label, anchor, show = true }: { id: string; label: string; anchor: string; show?: boolean }) {
+  if (!show) return null;
   return (
     <Link
       href={`/eventos/${id}/editar#${anchor}`}
@@ -66,6 +67,14 @@ export default async function EventoDetailPage({ params }: Props) {
     getEventConsumos(id),
   ]);
   if (!event) return notFound();
+
+  // What this role may see and do here. UX only — every action re-checks its
+  // permission server-side (requirePermission).
+  const canEdit = canRole(user.role, "evento.editar");
+  const canCobrar = canRole(user.role, "cobro.registrar");
+  const seesPrices = canRole(user.role, "ver.precios");
+  const seesCosts = canRole(user.role, "ver.costos");
+  const seesBooks = canRole(user.role, "ver.contabilidad");
 
   // UX only — cancelEventAction enforces role, state and the approval code.
   const canCancel =
@@ -157,21 +166,25 @@ export default async function EventoDetailPage({ params }: Props) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/eventos/${id}/editar`}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Editar
-          </Link>
-          <Link
-            href={`/eventos/${id}/presupuesto`}
-            target="_blank"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Generar presupuesto
-          </Link>
-          <RegistrarCobroPanel eventId={id} saldo={saldo} accounts={accounts} />
-          {canStart && <IniciarEventoButton eventId={id} />}
+          {canEdit && (
+            <>
+              <Link
+                href={`/eventos/${id}/editar`}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Editar
+              </Link>
+              <Link
+                href={`/eventos/${id}/presupuesto`}
+                target="_blank"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                Generar presupuesto
+              </Link>
+            </>
+          )}
+          {canCobrar && <RegistrarCobroPanel eventId={id} saldo={saldo} accounts={accounts} />}
+          {canStart && canRole(user.role, "consumo.iniciar") && <IniciarEventoButton eventId={id} />}
           {canCancel && <CancelEventButton eventId={id} />}
         </div>
       </div>
@@ -226,9 +239,10 @@ export default async function EventoDetailPage({ params }: Props) {
           </div>
         </Card>
 
-        {/* Contabilidad */}
+        {/* Contabilidad — price/cobros for managers; costs and margins for the owner only */}
+        {seesPrices && (
         <Card className="p-5 text-sm">
-          <SectionTitle className="text-base mb-3">Contabilidad</SectionTitle>
+          <SectionTitle className="text-base mb-3">{seesCosts ? "Contabilidad" : "Precio y cobros"}</SectionTitle>
           <table className="w-full mb-4 border border-border">
             <tbody>
               <tr className="border-b border-border/60">
@@ -251,6 +265,7 @@ export default async function EventoDetailPage({ params }: Props) {
               </tr>
             </tbody>
           </table>
+          {seesCosts && (
           <div className="space-y-1 pt-2 border-t border-border/60">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Costo servicios</span>
@@ -279,12 +294,13 @@ export default async function EventoDetailPage({ params }: Props) {
               </Money>
             </div>
           </div>
+          )}
 
           {/* Resultado del evento: package profit + consumo income, itemized
               (never blended — consumos count as collected income, not margin,
               since insumos carry no cost on record). Shown only once the event
               has consumos, otherwise it would just repeat the profit. */}
-          {consumos.length > 0 && (
+          {seesCosts && consumos.length > 0 && (
             <div className="space-y-1 mt-4 pt-3 border-t border-border">
               <SectionTitle className="text-sm mb-1">Resultado del evento</SectionTitle>
               <div className="flex justify-between">
@@ -304,6 +320,7 @@ export default async function EventoDetailPage({ params }: Props) {
             </div>
           )}
         </Card>
+        )}
       </div>
 
       {/* Servicios */}
@@ -314,7 +331,7 @@ export default async function EventoDetailPage({ params }: Props) {
             icon={Sparkles}
             title="Sin servicios asignados"
             description="Agregá servicios al evento para armar el presupuesto."
-            action={<EditCta id={id} label="Agregar servicios" anchor="servicios" />}
+            action={<EditCta id={id} label="Agregar servicios" anchor="servicios" show={canEdit} />}
             className="py-8"
           />
         ) : (
@@ -325,9 +342,9 @@ export default async function EventoDetailPage({ params }: Props) {
                   <th className="px-3 py-2 text-left">Nombre</th>
                   <th className="px-3 py-2 text-left">Prestador</th>
                   <th className="px-3 py-2 text-center">Cant.</th>
-                  <th className="px-3 py-2 text-right">Costo/u</th>
-                  <th className="px-3 py-2 text-right">Precio/u</th>
-                  <th className="px-3 py-2 text-right">Total</th>
+                  {seesCosts && <th className="px-3 py-2 text-right">Costo/u</th>}
+                  {seesPrices && <th className="px-3 py-2 text-right">Precio/u</th>}
+                  {seesPrices && <th className="px-3 py-2 text-right">Total</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -336,9 +353,11 @@ export default async function EventoDetailPage({ params }: Props) {
                     <td className="px-3 py-2 font-medium">{l.service.name}</td>
                     <td className="px-3 py-2 text-muted-foreground">{l.service.prestador?.name ?? "—"}</td>
                     <td className="px-3 py-2 text-center">{l.qty}</td>
-                    <td className="px-3 py-2 text-right">{fmt(l.service.cost)}</td>
-                    <td className="px-3 py-2 text-right">{fmt(l.service.price)}</td>
-                    <td className="px-3 py-2 text-right font-medium">{fmt(l.service.price * l.qty)}</td>
+                    {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.service.cost)}</td>}
+                    {seesPrices && <td className="px-3 py-2 text-right">{fmt(l.service.price)}</td>}
+                    {seesPrices && (
+                      <td className="px-3 py-2 text-right font-medium">{fmt(l.service.price * l.qty)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -348,7 +367,7 @@ export default async function EventoDetailPage({ params }: Props) {
       </Card>
 
       {/* Bonificados */}
-      {event.bonificados.length > 0 && (
+      {seesPrices && event.bonificados.length > 0 && (
         <Card className="p-5">
           <SectionTitle className="text-base mb-3">Bonificados</SectionTitle>
           <div className="overflow-x-auto">
@@ -382,7 +401,7 @@ export default async function EventoDetailPage({ params }: Props) {
             icon={Users}
             title="Sin prestadores asignados"
             description="Asigná prestadores al evento."
-            action={<EditCta id={id} label="Agregar prestadores" anchor="prestadores" />}
+            action={<EditCta id={id} label="Agregar prestadores" anchor="prestadores" show={canEdit} />}
             className="py-8"
           />
         ) : (
@@ -391,8 +410,8 @@ export default async function EventoDetailPage({ params }: Props) {
               <tr>
                 <th className="px-3 py-2 text-left">Nombre</th>
                 <th className="px-3 py-2 text-left">Rol</th>
-                <th className="px-3 py-2 text-right">Costo</th>
-                <th className="px-3 py-2 text-left">Pago</th>
+                {seesCosts && <th className="px-3 py-2 text-right">Costo</th>}
+                {seesCosts && <th className="px-3 py-2 text-left">Pago</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -400,7 +419,8 @@ export default async function EventoDetailPage({ params }: Props) {
                 <tr key={l.id} className="hover:bg-muted/40 transition-colors">
                   <td className="px-3 py-2 font-medium">{l.provider.name}</td>
                   <td className="px-3 py-2 text-muted-foreground">{l.provider.role ?? "—"}</td>
-                  <td className="px-3 py-2 text-right">{fmt(l.cost)}</td>
+                  {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.cost)}</td>}
+                  {seesCosts && (
                   <td className="px-3 py-2">
                     {l.paid ? (
                       <div className="flex flex-col gap-1.5 items-start">
@@ -417,6 +437,7 @@ export default async function EventoDetailPage({ params }: Props) {
                       </span>
                     )}
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -439,7 +460,7 @@ export default async function EventoDetailPage({ params }: Props) {
             icon={UserRound}
             title="Sin personal asignado"
             description="Asigná empleados al evento."
-            action={<EditCta id={id} label="Asignar personal" anchor="personal" />}
+            action={<EditCta id={id} label="Asignar personal" anchor="personal" show={canEdit} />}
             className="py-8"
           />
         ) : (
@@ -449,11 +470,11 @@ export default async function EventoDetailPage({ params }: Props) {
                 <tr>
                   <th className="px-3 py-2 text-left">Nombre</th>
                   <th className="px-3 py-2 text-left">Rol</th>
-                  <th className="px-3 py-2 text-right">Costo/hora</th>
+                  {seesCosts && <th className="px-3 py-2 text-right">Costo/hora</th>}
                   <th className="px-3 py-2 text-right">Estimado</th>
                   <th className="px-3 py-2 text-right">Real</th>
-                  <th className="px-3 py-2 text-right">Costo</th>
-                  <th className="px-3 py-2 text-left">Pago</th>
+                  {seesCosts && <th className="px-3 py-2 text-right">Costo</th>}
+                  {seesCosts && <th className="px-3 py-2 text-left">Pago</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -463,7 +484,7 @@ export default async function EventoDetailPage({ params }: Props) {
                     <tr key={l.id} className="hover:bg-muted/40 transition-colors">
                       <td className="px-3 py-2 font-medium">{l.staff.name}</td>
                       <td className="px-3 py-2 text-muted-foreground">{l.staff.role ?? "—"}</td>
-                      <td className="px-3 py-2 text-right">{fmt(l.staff.hourlyRate)}</td>
+                      {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.staff.hourlyRate)}</td>}
                       <td className="px-3 py-2 text-right">
                         {l.estMinutes != null ? `${formatHHMM(l.estMinutes)} hs` : "—"}
                       </td>
@@ -474,9 +495,12 @@ export default async function EventoDetailPage({ params }: Props) {
                           <span className="text-amber-700">Sin registrar</span>
                         )}
                       </td>
+                      {seesCosts && (
                       <td className="px-3 py-2 text-right font-medium">
                         {fmt(staffLineCost(l.staff.hourlyRate, minutes))}
                       </td>
+                      )}
+                      {seesCosts && (
                       <td className="px-3 py-2">
                         {l.paid ? (
                           <div className="flex flex-col gap-1.5 items-start">
@@ -493,6 +517,7 @@ export default async function EventoDetailPage({ params }: Props) {
                           </span>
                         )}
                       </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -631,7 +656,8 @@ export default async function EventoDetailPage({ params }: Props) {
         )}
       </Card>
 
-      {/* Movimientos */}
+      {/* Movimientos — the event's cobros AND payouts: the books, owner only */}
+      {seesBooks && (
       <Card className="p-5">
         <SectionTitle className="text-base mb-3">Movimientos</SectionTitle>
 
@@ -665,6 +691,7 @@ export default async function EventoDetailPage({ params }: Props) {
           </div>
         )}
       </Card>
+      )}
     </div>
   );
 }

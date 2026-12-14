@@ -1,11 +1,14 @@
 import { listEventsInRange } from "@/lib/events/eventService";
 import { fetchArgentineHolidaysForYears } from "@/lib/calendar/holidays";
 import { CalendarClient } from "@/components/calendario/CalendarClient";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = { searchParams: Promise<{ year?: string }> };
 
 export default async function CalendarioPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const user = await requireSession();
   const now = new Date();
   const year = sp.year ? parseInt(sp.year) : now.getFullYear();
 
@@ -30,6 +33,8 @@ export default async function CalendarioPage({ searchParams }: Props) {
       }))}
       holidays={holidays}
       defaultDateMs={new Date(year, now.getMonth(), now.getDate()).getTime()}
+      canCreate={canRole(user.role, "evento.crear")}
+      canReschedule={canRole(user.role, "evento.reprogramar")}
     />
   );
 }

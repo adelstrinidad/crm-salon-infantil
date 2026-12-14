@@ -11,6 +11,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { AdjustStockForm } from "@/components/insumos/AdjustStockForm";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
+import { requireSession } from "@/lib/auth/session";
+import { canRole } from "@/lib/auth/permissions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -20,6 +22,9 @@ const kindLabel = (k: string) => STOCK_KIND_LABELS[k as StockKind] ?? k;
 
 export default async function InsumoDetailPage({ params }: Props) {
   const { id } = await params;
+  const user = await requireSession();
+  const canManage = canRole(user.role, "insumo.editar");
+  const canAdjust = canRole(user.role, "stock.ajustar");
   const insumo = await getInsumo(id);
   if (!insumo) return notFound();
 
@@ -32,9 +37,11 @@ export default async function InsumoDetailPage({ params }: Props) {
         title={insumo.name}
         action={
           <div className="flex gap-2">
-            <Link href={`/insumos/${insumo.id}/editar`} className={cn(buttonVariants({ variant: "outline" }))}>
-              Editar
-            </Link>
+            {canManage && (
+              <Link href={`/insumos/${insumo.id}/editar`} className={cn(buttonVariants({ variant: "outline" }))}>
+                Editar
+              </Link>
+            )}
             <Link href="/insumos" className={cn(buttonVariants({ variant: "outline" }))}>
               Volver
             </Link>
@@ -62,11 +69,13 @@ export default async function InsumoDetailPage({ params }: Props) {
           {insumo.notes && <p className="text-sm text-muted-foreground pt-1">{insumo.notes}</p>}
         </Card>
 
-        {/* Adjust */}
-        <Card className="p-4">
-          <h2 className="text-sm font-semibold mb-3">Ajustar stock</h2>
-          <AdjustStockForm insumoId={insumo.id} />
-        </Card>
+        {/* Adjust — managers only (stock.ajustar) */}
+        {canAdjust && (
+          <Card className="p-4">
+            <h2 className="text-sm font-semibold mb-3">Ajustar stock</h2>
+            <AdjustStockForm insumoId={insumo.id} />
+          </Card>
+        )}
       </div>
 
       {/* Ledger */}

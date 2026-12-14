@@ -26,9 +26,12 @@ type Props = {
   eventId: string;
   lines: ServiceLine[];
   available: AvailableService[];
+  // Costs and margins are the owner's ("ver.costos"). When false the page also
+  // sends no cost data at all, so hiding here is just the matching layout.
+  showCosts?: boolean;
 };
 
-export function EventServicePicker({ eventId, lines, available }: Props) {
+export function EventServicePicker({ eventId, lines, available, showCosts = true }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -65,7 +68,7 @@ export function EventServicePicker({ eventId, lines, available }: Props) {
             <tr className="border-b text-left">
               <th className="py-1 pr-4">Servicio</th>
               <th className="py-1 pr-4">Cant.</th>
-              <th className="py-1 pr-4">Costo</th>
+              {showCosts && <th className="py-1 pr-4">Costo</th>}
               <th className="py-1 pr-4">Precio</th>
               <th className="py-1"></th>
             </tr>
@@ -75,7 +78,7 @@ export function EventServicePicker({ eventId, lines, available }: Props) {
               <tr key={l.serviceId} className="border-b">
                 <td className="py-1 pr-4">{l.service.name}</td>
                 <td className="py-1 pr-4">{l.qty}</td>
-                <td className="py-1 pr-4">{formatMoney(l.service.cost * l.qty)}</td>
+                {showCosts && <td className="py-1 pr-4">{formatMoney(l.service.cost * l.qty)}</td>}
                 <td className="py-1 pr-4">{formatMoney(l.service.price * l.qty)}</td>
                 <td className="py-1">
                   <button
@@ -90,10 +93,11 @@ export function EventServicePicker({ eventId, lines, available }: Props) {
             ))}
             <tr className="font-medium">
               <td colSpan={2} className="pt-2">Total</td>
-              <td className="pt-2 pr-4">{formatMoney(totalCost)}</td>
+              {showCosts && <td className="pt-2 pr-4">{formatMoney(totalCost)}</td>}
               <td className="pt-2 pr-4">{formatMoney(totalPrice)}</td>
               <td />
             </tr>
+            {showCosts && (
             <tr className="text-sm text-muted-foreground">
               <td colSpan={2} />
               <td colSpan={2} className="pb-1">
@@ -101,6 +105,7 @@ export function EventServicePicker({ eventId, lines, available }: Props) {
               </td>
               <td />
             </tr>
+            )}
           </tbody>
         </table>
       ) : (

@@ -15,6 +15,18 @@ export class EventosListPage {
     return this.page.getByRole("link", { name });
   }
 
+  /**
+   * The page heading ("Eventos", or "Eventos de hoy" for floor staff).
+   * @param {string} name - Exact heading text.
+   * @returns {Locator}
+   */
+  heading(name: string): Locator {
+    return this.page.getByRole("heading", { name, exact: true });
+  }
+  get newButton(): Locator {
+    return this.page.getByRole("link", { name: "Nuevo evento" });
+  }
+
   /** Per-row delete trigger (unique accessible name carries the event name). */
   deleteTrigger(name: string): Locator {
     return this.page.getByRole("button", { name: `Eliminar evento ${name}` });

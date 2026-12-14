@@ -37,6 +37,9 @@ export async function listEventsFiltered(opts: {
   eventType?: string;
   from?: Date;
   to?: Date;
+  // Events that overlap this window (e.g. today). Takes precedence over
+  // from/to, which filter by start date only.
+  activeDuring?: { start: Date; end: Date };
   sort?: string;
   skip: number;
   take: number;
@@ -52,7 +55,9 @@ export async function listEventsFiltered(opts: {
       : {}),
     ...(opts.state ? { state: opts.state as EventState } : {}),
     ...(opts.eventType ? { eventType: opts.eventType } : {}),
-    ...(opts.from || opts.to
+    ...(opts.activeDuring
+      ? { startAt: { lte: opts.activeDuring.end }, endAt: { gte: opts.activeDuring.start } }
+      : opts.from || opts.to
       ? {
           startAt: {
             ...(opts.from ? { gte: opts.from } : {}),

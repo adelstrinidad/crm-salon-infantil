@@ -77,6 +77,9 @@ type EventFormProps = {
   eventTypes?: AvailableEventType[];
   clients?: AvailableClient[];
   createClient?: (data: ClientFormInput) => Promise<CreateClientResult>;
+  // Costs and margins are the owner's ("ver.costos"); the page sends no cost
+  // data when false, and the form shows no cost figures.
+  showCosts?: boolean;
 };
 
 export function EventForm({
@@ -94,6 +97,7 @@ export function EventForm({
   eventTypes,
   clients,
   createClient,
+  showCosts = true,
 }: EventFormProps) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -512,8 +516,12 @@ export function EventForm({
                   <span>
                     {staffMap[l.staffId]?.name}
                     {staffMap[l.staffId]?.role ? ` (${staffMap[l.staffId].role})` : ""} — {formatHHMM(l.estMinutes)} hs
-                    {" · "}
-                    {fmt(staffLineCost(staffMap[l.staffId]?.hourlyRate ?? 0, l.estMinutes))}
+                    {showCosts && (
+                      <>
+                        {" · "}
+                        {fmt(staffLineCost(staffMap[l.staffId]?.hourlyRate ?? 0, l.estMinutes))}
+                      </>
+                    )}
                   </span>
                   <button type="button" onClick={() => removeStaff(l.staffId)} className="text-muted-foreground hover:text-destructive ml-4">✕</button>
                 </li>
@@ -562,6 +570,8 @@ export function EventForm({
               <span className="text-muted-foreground">Precio servicios</span>
               <span>{fmt(servicePrice)}</span>
             </div>
+            {showCosts && (
+            <>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Costo servicios</span>
               <span>{fmt(serviceCost)}</span>
@@ -578,6 +588,8 @@ export function EventForm({
               <span>Ganancia estimada</span>
               <Money value={profit} signed>{fmt(profit)}</Money>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}
