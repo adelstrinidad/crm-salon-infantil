@@ -202,6 +202,51 @@ export class EventoDetailPage {
     await row.getByRole("button", { name: "Confirmar anulación" }).click();
   }
 
+  // ── Anular cobro (Movimientos → Ver detalle) ────────────────────────────────
+
+  /**
+   * A row of the "Ver detalle" movements dialog, by its description. Matched
+   * case-sensitively, so "Cobro — X" never matches "Anulación de cobro — X".
+   * @param {string} description - Movement description (or a prefix of it).
+   * @returns {Locator}
+   */
+  movementRow(description: string): Locator {
+    return this.page
+      .getByRole("dialog")
+      .getByRole("row")
+      .filter({ hasText: new RegExp(escapeRegExp(description)) });
+  }
+
+  /**
+   * Annul a cobro from the open movements dialog: pick its "Anular cobro" (the
+   * form opens under the table), keep the default reason and approver, type
+   * the code and confirm.
+   * @param {string} description - The cobro's description.
+   * @param {string} code - The approver's approval code.
+   * @returns {Promise<void>}
+   */
+  async anularCobro(description: string, code: string): Promise<void> {
+    await this.movementRow(description).getByRole("button", { name: "Anular cobro" }).click();
+    const panel = this.anularCobroPanel;
+    await panel.getByLabel("Código de aprobación *").fill(code);
+    await panel.getByRole("button", { name: "Confirmar anulación" }).click();
+    await panel.waitFor({ state: "hidden" });
+  }
+
+  /** The "Anular cobro" form that opens under the movements table. */
+  get anularCobroPanel(): Locator {
+    return this.page.getByRole("dialog").getByRole("region", { name: "Anular cobro" });
+  }
+
+  /**
+   * Close the open dialog (Escape) so the page behind it is reachable again.
+   * @returns {Promise<void>}
+   */
+  async closeDialog(): Promise<void> {
+    await this.page.keyboard.press("Escape");
+    await this.page.getByRole("dialog").waitFor({ state: "hidden" });
+  }
+
   // ── Resultado del evento rollup (Contabilidad card) ─────────────────────────
 
   get resultadoEventoHeading(): Locator {

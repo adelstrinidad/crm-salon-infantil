@@ -208,6 +208,7 @@ Tres columnas de permiso: **libre** (el rol la ejecuta sin más), **con aprobaci
 | Acción | ADMIN | SUPERVISOR | PERSONAL | Aprobación |
 |---|:--:|:--:|:--:|---|
 | `registrarCobroAction` (saldo del evento) | libre | ✗ (por ahora solo ADMIN) | ✗ | — |
+| `anularCobroAction` (cobro del evento o de consumos) | aprobación | ✗ | ✗ | sí — contra-asiento EGRESO; el evento vuelve de estado o los consumos a pendientes |
 | `pagarPrestadorAction`, `pagarPersonalAction`, `pagarCompraAction` | libre | ✗ | ✗ | — |
 | `anularPagoAction` | aprobación | ✗ | ✗ | sí — ya existe |
 
@@ -232,6 +233,8 @@ Tres columnas de permiso: **libre** (el rol la ejecuta sin más), **con aprobaci
 | `update/deleteMovementAction` | aprobación | ✗ | ✗ | **sí — hoy no existe** |
 
 **Resumen de huecos nuevos a cubrir**: cancelar evento, borrar evento, borrar catálogo, borrar cliente, editar/borrar movimiento.
+
+> Los movimientos que genera un flujo (cobros, pagos, cobros de consumos, anulaciones) **no se editan ni se borran desde Movimientos**: se corrigen anulándolos en su origen (`lib/finanzas/movementLock.ts`).
 
 **"Aprobación" significa**: usuario + código personal de un `SUPERVISOR`/`ADMIN` activo (ver §2.1), registrado en la auditoría como `approvedByUserId`.
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { movementLock, LOCKED_MOVEMENT_ERROR } from "@/lib/finanzas/movementLock";
 import { revalidatePath } from "next/cache";
 import { accountFormInputSchema, movementSchema } from "@/lib/finanzas/schema";
 import type { AccountFormInput, MovementFormInput } from "@/lib/finanzas/schema";
@@ -61,6 +62,7 @@ export async function updateMovementAction(
   const parsed = movementSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const before = await getMovement(id);
+  if (movementLock(before).locked) return { ok: false, error: LOCKED_MOVEMENT_ERROR };
   const after = await updateMovement(id, parsed.data);
   await recordAudit({
     action: "movimiento.editar",
@@ -78,6 +80,7 @@ export async function updateMovementAction(
 export async function deleteMovementAction(id: string, approval: ApprovalInput): Promise<ActionResult> {
   const approved = await requireApprovedPermission("movimiento.eliminar", approval);
   if (!approved.ok) return approved;
+  if (movementLock(await getMovement(id)).locked) return { ok: false, error: LOCKED_MOVEMENT_ERROR };
   const deleted = await deleteMovement(id);
   await recordAudit({
     action: "movimiento.eliminar",

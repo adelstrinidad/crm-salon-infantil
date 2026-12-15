@@ -6,6 +6,11 @@ import type { MovementFormInput } from "@/lib/finanzas/schema";
 import type { ApprovalInput } from "@/lib/auth/schema";
 import { centsToPesos } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
+import Link from "next/link";
+import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { movementLock } from "@/lib/finanzas/movementLock";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -23,6 +28,34 @@ export default async function EditarMovimientoPage({ params }: Props) {
     listAccounts(),
   ]);
   if (!movement) return notFound();
+
+  // A movement written by a cobro or a pago is fixed by annulling it at its
+  // origin; editing it here would leave that record out of sync.
+  const lock = movementLock(movement);
+  if (lock.locked) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Editar movimiento" />
+        <Card className="p-5 max-w-xl space-y-3">
+          <p className="font-medium">{lock.reason}: este movimiento no se edita.</p>
+          <p className="text-sm text-muted-foreground">
+            Lo generó un cobro o un pago. Si está mal, anulalo desde donde se registró: el
+            detalle del evento (Movimientos → Ver detalle) o la pantalla de pagos.
+          </p>
+          <div className="flex gap-2">
+            {movement.event && (
+              <Link href={`/eventos/${movement.event.id}`} className={cn(buttonVariants())}>
+                Ir al evento
+              </Link>
+            )}
+            <Link href="/finanzas/movimientos" className={cn(buttonVariants({ variant: "outline" }))}>
+              Volver
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const defaultValues: Partial<MovementFormInput> = {
     type: movement.type as MovementFormInput["type"],

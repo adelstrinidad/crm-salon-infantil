@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolvePaidState } from "./paymentState";
+import { resolvePaidState, resolveStateAfterReversal } from "./paymentState";
 
 // Auto state-advance when a payment is recorded. Amounts in cents.
 describe("resolvePaidState", () => {
@@ -44,5 +44,24 @@ describe("resolvePaidState", () => {
 
   it("returns null when the event has no price", () => {
     expect(resolvePaidState("RESERVADO", 0, 0)).toBeNull();
+  });
+});
+
+describe("resolveStateAfterReversal", () => {
+  it("steps a paid event back to match what is still collected", () => {
+    expect(resolveStateAfterReversal("PAGADO", 40_00, 100_00)).toBe("SENADO");
+    expect(resolveStateAfterReversal("PAGADO", 0, 100_00)).toBe("RESERVADO");
+    expect(resolveStateAfterReversal("SENADO", 0, 100_00)).toBe("RESERVADO");
+  });
+
+  it("no change when what remains still covers the state", () => {
+    expect(resolveStateAfterReversal("PAGADO", 100_00, 100_00)).toBeNull();
+    expect(resolveStateAfterReversal("SENADO", 10_00, 100_00)).toBeNull();
+  });
+
+  it("never touches states payments don't set", () => {
+    for (const state of ["EN_CURSO", "CERRADO", "SUSPENDIDO", "RESERVADO", "PRESUPUESTADO"] as const) {
+      expect(resolveStateAfterReversal(state, 0, 100_00)).toBeNull();
+    }
   });
 });

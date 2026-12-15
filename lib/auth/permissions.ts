@@ -45,6 +45,8 @@ export const PERMISSIONS = {
 
   // Cobros y pagos — for now only the owner collects the event's saldo.
   "cobro.registrar": { roles: ADMIN_ONLY, approval: false },
+  // Annul a cobro of the event or of its consumos bill (compensating EGRESO).
+  "cobro.anular": { roles: ADMIN_ONLY, approval: true },
   "pago.prestador": { roles: ADMIN_ONLY, approval: false },
   "pago.personal": { roles: ADMIN_ONLY, approval: false },
   "pago.compra": { roles: ADMIN_ONLY, approval: false },

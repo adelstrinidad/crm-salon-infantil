@@ -164,8 +164,10 @@ async function settleConsumoLines(
   description: string,
 ) {
   const total = pending.reduce((s, l) => s + consumoLineTotal(l), 0);
-  const [movement] = await prisma.$transaction([
-    prisma.movement.create({
+  // Interactive so the lines can point at the payment that settled them —
+  // "Anular cobro" puts exactly those lines back to pending.
+  const movement = await prisma.$transaction(async (tx) => {
+    const created = await tx.movement.create({
       data: {
         accountId: data.accountId,
         type: "INGRESO",
@@ -175,12 +177,13 @@ async function settleConsumoLines(
         date: data.date,
         eventId,
       },
-    }),
-    prisma.eventConsumo.updateMany({
+    });
+    await tx.eventConsumo.updateMany({
       where: { id: { in: pending.map((l) => l.id) } },
-      data: { paid: true, paidAt: new Date() },
-    }),
-  ]);
+      data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
+    });
+    return created;
+  });
   return { movement, total };
 }
 

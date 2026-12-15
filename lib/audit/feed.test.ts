@@ -38,6 +38,7 @@ describe("mergeAuditFeed", () => {
     reversals: [
       {
         id: "r1",
+        kind: "compra",
         reversedAt: at(7),
         eventName: null,
         entityName: "Distribuidora",
@@ -63,6 +64,16 @@ describe("mergeAuditFeed", () => {
     expect(byId["consumo-c1"].detail).toContain("se volcó");
     expect(byId["linea-x1"]).toMatchObject({ what: "Quitó un prestador de un evento", approvedByName: null });
     expect(byId["pago-r1"]).toMatchObject({ what: "Anuló un pago", target: "Distribuidora", approvedByName: "Ana" });
+  });
+
+  it("tells an annulled cobro from an annulled pago", () => {
+    for (const kind of ["cobro", "consumo"]) {
+      const reversals = [{ ...sources.reversals[0], kind, eventName: "Cumple Sofi", entityName: "Familia Pérez" }];
+      expect(mergeAuditFeed({ ...empty, reversals }, 10)[0]).toMatchObject({
+        what: "Anuló un cobro",
+        target: "Cumple Sofi — Familia Pérez",
+      });
+    }
   });
 
   it("keeps unrecorded people as null instead of guessing", () => {
