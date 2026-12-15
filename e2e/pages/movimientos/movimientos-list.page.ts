@@ -41,6 +41,25 @@ export class MovimientosListPage {
   }
 
   /**
+   * The row's "Editar" link — absent on movements a cobro or a pago wrote.
+   * @param {string} description - Movement description to match.
+   * @returns {Locator}
+   */
+  editLink(description: string): Locator {
+    return this.rowByDescription(description).getByRole("link", { name: "Editar" });
+  }
+
+  /**
+   * The note a locked row shows instead of its actions (e.g. "Cobro de un evento").
+   * @param {string} description - Movement description to match.
+   * @param {string} reason - Lock reason shown.
+   * @returns {Locator}
+   */
+  lockNote(description: string, reason: string): Locator {
+    return this.rowByDescription(description).getByText(reason, { exact: true });
+  }
+
+  /**
    * A table cell showing the given text (disambiguates duplicate-text matches).
    * @param {string} text - Cell text to match.
    * @returns {Locator}

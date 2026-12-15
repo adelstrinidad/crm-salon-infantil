@@ -27,6 +27,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "usuario.password": "Cambió la contraseña de un usuario",
 };
 
+// ReversedPayment kinds that undo money the venue received, not money it paid.
+const COBRO_REVERSAL_KINDS = new Set(["cobro", "consumo"]);
+
 const LINE_KIND_LABELS: Record<string, string> = {
   provider: "prestador",
   service: "servicio",
@@ -64,6 +67,7 @@ type LineRow = {
 };
 type ReversalRow = {
   id: string;
+  kind: string;
   reversedAt: Date;
   eventName: string | null;
   entityName: string;
@@ -112,7 +116,7 @@ export function mergeAuditFeed(
     ...sources.reversals.map((r) => ({
       id: `pago-${r.id}`,
       at: r.reversedAt,
-      what: "Anuló un pago",
+      what: COBRO_REVERSAL_KINDS.has(r.kind) ? "Anuló un cobro" : "Anuló un pago",
       target: r.eventName ? `${r.eventName} — ${r.entityName}` : r.entityName,
       detail: withText(reversalReasonLabel(r.reason), r.reasonText),
       actorName: r.actorName,

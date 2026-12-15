@@ -34,3 +34,18 @@ export function resolvePaidState(
 
   return null;
 }
+
+// After a cobro is annulled the event may owe again: step a paid state back to
+// match what is still collected. Only the states payments themselves set
+// (SENADO, PAGADO) are touched; running, closed, suspended, quoted and
+// reserved events keep theirs. Returns the new state, or null for no change.
+export function resolveStateAfterReversal(
+  current: EventState,
+  cobrado: number,
+  totalPrice: number
+): EventState | null {
+  if (current !== "SENADO" && current !== "PAGADO") return null;
+  const target: EventState =
+    totalPrice > 0 && cobrado >= totalPrice ? "PAGADO" : cobrado > 0 ? "SENADO" : "RESERVADO";
+  return target === current ? null : target;
+}

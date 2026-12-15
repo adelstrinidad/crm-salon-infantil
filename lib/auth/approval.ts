@@ -209,7 +209,9 @@ async function reversalEventId(kind: string, id: string): Promise<string | null>
         ? await prisma.eventService.findUnique({ where: { id }, select })
         : kind === "staff"
           ? await prisma.eventStaff.findUnique({ where: { id }, select })
-          : null;
+          : kind === "cobro"
+            ? await prisma.movement.findUnique({ where: { id }, select })
+            : null;
   return line?.eventId ?? null;
 }
 

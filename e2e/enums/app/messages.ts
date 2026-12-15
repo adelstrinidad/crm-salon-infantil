@@ -37,6 +37,9 @@ export enum Messages {
   STAFF_NEEDS_HOURS = "Registrá las horas",
   STAFF_PAYMENT_LABEL = "Pago personal —",
   COBRO_DEFAULT_LABEL = "Cobro —",
+  CONSUMOS_DEFAULT_LABEL = "Consumos —",
+  MOVEMENT_ANNULLED = "Anulado",
+  LOCK_COBRO_EVENTO = "Cobro de un evento",
   // Shown in the delete confirm dialog when an event has linked movements
   // (cobros/pagos) and so is not "clean" enough to remove.
   DELETE_BLOCKED_MOVEMENTS = "tiene movimientos financieros",

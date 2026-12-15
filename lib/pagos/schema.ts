@@ -27,3 +27,16 @@ export const reversalSchema = z
   });
 
 export type ReversalValues = z.infer<typeof reversalSchema>;
+
+// Input for "Anular cobro": which movement and why. The approver + code are
+// checked by requireApprovedPermission before this parses.
+export const cobroReversalSchema = z
+  .object({
+    movementId: z.string().min(1),
+    reason: z.enum(REVERSAL_REASON_KEYS),
+    reasonText: z.string().optional(),
+  })
+  .refine((v) => v.reason !== "otro" || !!v.reasonText?.trim(), {
+    message: "Detallá el motivo",
+    path: ["reasonText"],
+  });

@@ -213,6 +213,11 @@ model EventConsumo {
   payerLabel  String? // who the guest is (e.g. "Tío Juan") — required for INVITADO
   paid        Boolean  @default(false)
   paidAt      DateTime?
+  // The INGRESO (kind "consumo") that settled this line. One payment settles
+  // many lines; "Anular cobro" uses it to put exactly those lines back to
+  // pending.
+  paidMovementId String?
+  paidMovement   Movement? @relation("ConsumoPayment", fields: [paidMovementId], references: [id])
   createdAt   DateTime @default(now())
   event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   insumo      Insumo   @relation(fields: [insumoId], references: [id])
@@ -220,6 +225,7 @@ model EventConsumo {
   @@index([eventId])
   @@index([insumoId])
   @@index([payerType])
+  @@index([paidMovementId])
 }
 
 // ─── Service catalog ─────────────────────────────────────────────────────────
@@ -396,6 +402,11 @@ model Movement {
   servicePayment  EventService?  @relation("ServicePayment")
   staffPayment    EventStaff?    @relation("StaffPayment")
   compraPayment   Compra?        @relation("CompraPayment")
+  consumoLines    EventConsumo[] @relation("ConsumoPayment")
+  // Set when this movement was annulled ("Anular pago" / "Anular cobro"). The
+  // row stays for the money trail and a compensating movement (kind
+  // "reversal") nets the account; totals and the event's cobrado skip it.
+  reversedAt      DateTime?
 
   @@index([date])
   @@index([eventId])
@@ -470,7 +481,7 @@ model RemovedEventLine {
 // No FK to Event — the snapshot must outlive event/line deletion.
 model ReversedPayment {
   id               String   @id @default(cuid())
-  kind             String   // "provider" | "service" | "staff" | "compra"
+  kind             String   // "provider" | "service" | "staff" | "compra" | "cobro" | "consumo"
   eventId          String?  // loose ref (no FK); null for compra (not event-bound)
   eventName        String?  // snapshot
   entityName       String   // provider/staff/prestador/proveedor name snapshot

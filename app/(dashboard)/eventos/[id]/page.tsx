@@ -8,7 +8,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Money, moneyToneClass } from "@/components/ui/money";
 import { computeEventFinancials } from "@/lib/events/financials";
-import { summarizeEventIncome, isConsumoCobro } from "@/lib/events/eventIncome";
+import { summarizeEventIncome, isConsumoCobro, isEventCobro } from "@/lib/events/eventIncome";
 import { formatMoney } from "@/lib/money";
 import { formatHHMM, staffLineCost, effectiveMinutes } from "@/lib/staff/hours";
 import { cn } from "@/lib/utils";
@@ -78,6 +78,7 @@ export default async function EventoDetailPage({ params }: Props) {
   const seesPrices = canRole(user.role, "ver.precios");
   const seesCosts = canRole(user.role, "ver.costos");
   const seesBooks = canRole(user.role, "ver.contabilidad");
+  const canAnularCobro = canRole(user.role, "cobro.anular");
 
   // UX only — cancelEventAction enforces role, state and the approval code.
   const canCancel =
@@ -120,6 +121,8 @@ export default async function EventoDetailPage({ params }: Props) {
     amount: m.amount,
     acumulado: income.acumulados[i],
     isConsumo: isConsumoCobro(m),
+    status: m.reversedAt ? ("anulado" as const) : m.kind === "reversal" ? ("anulacion" as const) : null,
+    canAnular: canAnularCobro && (isEventCobro(m) || isConsumoCobro(m)),
   }));
 
   // Plain rows for the "Ver detalle" consumos modal (per-table breakdown).

@@ -231,7 +231,7 @@ export async function registrarCobro(eventId: string, data: CobroValues) {
   // kind: null excludes consumption-bill payments — they are income but never
   // count against the event price (totalPrice covers services only).
   const previo = await prisma.movement.aggregate({
-    where: { eventId, type: "INGRESO", kind: null },
+    where: { eventId, type: "INGRESO", kind: null, reversedAt: null },
     _sum: { amount: true },
   });
   const cobrado = (previo._sum.amount ?? 0) + data.amount;

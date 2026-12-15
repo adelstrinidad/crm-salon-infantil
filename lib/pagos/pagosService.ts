@@ -287,6 +287,12 @@ export async function payService(
 export type ReversalContext = {
   kind: string;
   movement: { id: string; amount: number; accountId: string };
+  // The compensating movement nets the original: a payment (EGRESO) is undone
+  // with an INGRESO, a cobro (INGRESO) with an EGRESO. Defaults to INGRESO.
+  compensatingType?: "INGRESO" | "EGRESO";
+  // Ties the compensating movement to the event, so the event's own movement
+  // list shows the annulment next to the original.
+  compensatingEventId?: string;
   entityName: string;
   eventId: string | null;
   eventName: string | null;
@@ -302,15 +308,17 @@ export async function postReversal(ctx: ReversalContext): Promise<void> {
     const compensating = await tx.movement.create({
       data: {
         accountId: ctx.movement.accountId,
-        type: "INGRESO",
+        type: ctx.compensatingType ?? "INGRESO",
         kind: "reversal",
         amount: ctx.movement.amount,
         description: ctx.description,
         date: new Date(),
         toAccountId: undefined,
-        eventId: undefined,
+        eventId: ctx.compensatingEventId,
       },
     });
+    // The original stays for the money trail, flagged so totals skip it.
+    await tx.movement.update({ where: { id: ctx.movement.id }, data: { reversedAt: new Date() } });
     await ctx.clearLine(tx);
     await tx.reversedPayment.create({
       data: {

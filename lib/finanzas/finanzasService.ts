@@ -1,3 +1,4 @@
+import { movementLock, MOVEMENT_LOCK_INCLUDE, LOCKED_MOVEMENT_ERROR } from "./movementLock";
 import { prisma } from "@/lib/prisma";
 import type { AccountFormInput, MovementFormValues } from "./schema";
 import { computeAccountBalance, summarizeGroupedByType } from "./balance";
@@ -57,7 +58,12 @@ export async function listMovementsFiltered(opts: {
     prisma.movement.findMany({
       where,
       orderBy: { date: "desc" },
-      include: { account: true, toAccount: true },
+      include: {
+        account: true,
+        toAccount: true,
+        event: { select: { id: true, name: true } },
+        ...MOVEMENT_LOCK_INCLUDE,
+      },
       ...(paginate ? { skip: opts.skip, take: opts.take } : {}),
     }),
     prisma.movement.count({ where }),
@@ -74,18 +80,37 @@ export async function listMovementsFiltered(opts: {
 }
 
 export async function getMovement(id: string) {
-  return prisma.movement.findUniqueOrThrow({ where: { id }, include: { account: true } });
+  return prisma.movement.findUniqueOrThrow({
+    where: { id },
+    include: { account: true, event: { select: { id: true, name: true } }, ...MOVEMENT_LOCK_INCLUDE },
+  });
 }
 
 export async function createMovement(data: MovementFormValues) {
   return prisma.movement.create({ data });
 }
 
+// Movements written by a flow are corrected by annulling them at their origin,
+// never edited here (lib/finanzas/movementLock.ts).
+export class LockedMovementError extends Error {
+  constructor() {
+    super(LOCKED_MOVEMENT_ERROR);
+    this.name = "LockedMovementError";
+  }
+}
+
+async function assertEditable(id: string) {
+  const m = await prisma.movement.findUniqueOrThrow({ where: { id }, include: MOVEMENT_LOCK_INCLUDE });
+  if (movementLock(m).locked) throw new LockedMovementError();
+}
+
 export async function updateMovement(id: string, data: MovementFormValues) {
+  await assertEditable(id);
   return prisma.movement.update({ where: { id }, data });
 }
 
 export async function deleteMovement(id: string) {
+  await assertEditable(id);
   return prisma.movement.delete({ where: { id } });
 }
 

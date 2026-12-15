@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { movementLock } from "@/lib/finanzas/movementLock";
 import { listMovementsFiltered, listAccounts } from "@/lib/finanzas/finanzasService";
 import { MOVEMENT_TYPE_LABELS, MovementType, MOVEMENT_SIGN } from "@/lib/finanzas/schema";
 import { buttonVariants, Button } from "@/components/ui/button";
@@ -176,6 +177,7 @@ export default async function MovimientosPage({ searchParams }: Props) {
               {movements.map((m) => {
                 const sign = MOVEMENT_SIGN[m.type as keyof typeof MOVEMENT_SIGN];
                 const tone = signTone(sign);
+                const lock = movementLock(m);
                 return (
                   <tr key={m.id} className="hover:bg-muted/40 transition-colors">
                     <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">
@@ -201,15 +203,27 @@ export default async function MovimientosPage({ searchParams }: Props) {
                       </Money>
                     </td>
                     <td className="px-4 py-2">
-                      <div className="flex items-center gap-2 justify-end">
-                        <Link
-                          href={`/finanzas/movimientos/${m.id}/editar`}
-                          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                        >
-                          Editar
-                        </Link>
-                        <DeleteMovementButton id={m.id} redirectTo="/finanzas/movimientos" />
-                      </div>
+                      {lock.locked ? (
+                        // Written by a cobro or a pago: fixed by annulling it at its origin.
+                        <div className="flex items-center gap-2 justify-end text-xs text-muted-foreground whitespace-nowrap">
+                          <span>{lock.reason}</span>
+                          {m.event && (
+                            <Link href={`/eventos/${m.event.id}`} className="underline hover:text-foreground">
+                              {m.event.name}
+                            </Link>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 justify-end">
+                          <Link
+                            href={`/finanzas/movimientos/${m.id}/editar`}
+                            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                          >
+                            Editar
+                          </Link>
+                          <DeleteMovementButton id={m.id} redirectTo="/finanzas/movimientos" />
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

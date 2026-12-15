@@ -36,6 +36,21 @@ describe("summarizeEventIncome", () => {
   });
 });
 
+describe("summarizeEventIncome — annulled cobros", () => {
+  it("skips an annulled cobro and its compensating EGRESO", () => {
+    const annulled = { ...cobro(60_00), reversedAt: new Date() };
+    const compensating = { type: "EGRESO", kind: "reversal", amount: 60_00 };
+    const income = summarizeEventIncome([cobro(40_00), annulled, compensating], 100_00);
+    expect(income).toMatchObject({ cobrado: 40_00, saldo: 60_00 });
+    expect(income.acumulados).toEqual([40_00, null, null]);
+  });
+
+  it("skips an annulled consumos payment", () => {
+    const annulled = { ...consumo(20_00), reversedAt: new Date() };
+    expect(summarizeEventIncome([annulled], 0)).toMatchObject({ consumosCobrados: 0, totalIngresado: 0 });
+  });
+});
+
 describe("isConsumoCobro / isEventCobro", () => {
   it("classifies an INGRESO by kind, and never an EGRESO", () => {
     expect(isConsumoCobro(consumo(1))).toBe(true);
