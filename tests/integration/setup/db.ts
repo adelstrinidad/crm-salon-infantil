@@ -204,6 +204,7 @@ export function makeMovement(
     date: Date;
     toAccountId: string;
     eventId: string;
+    reversedAt: Date;
   }> = {}
 ) {
   return prisma.movement.create({

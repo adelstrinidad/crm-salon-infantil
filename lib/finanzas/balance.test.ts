@@ -4,6 +4,7 @@ import {
   computeAccountBalance,
   summarizeMovements,
   summarizeGroupedByType,
+  isAnnulledPair,
   type SignedMovement,
 } from "./balance";
 
@@ -96,6 +97,31 @@ describe("summarizeMovements", () => {
     expect(result.totalIngreso).toBe(10000);
     expect(result.totalEgreso).toBe(3000);
     expect(result.net).toBe(7000);
+  });
+
+  // An annulled movement (reversedAt) and its compensating "reversal" never
+  // happened as far as the P&L goes — counting them inflated both totals.
+  it("excludes annulled movements and their compensating reversal", () => {
+    const annulled = new Date("2026-06-10T12:00:00");
+    const result = summarizeMovements([
+      { type: "INGRESO", amount: 10000 },
+      { type: "INGRESO", amount: 5000, reversedAt: annulled }, // annulled cobro
+      { type: "EGRESO", amount: 5000, kind: "reversal" }, // its compensation
+      { type: "EGRESO", amount: 2000, reversedAt: annulled }, // annulled pago
+      { type: "INGRESO", amount: 2000, kind: "reversal" }, // its compensation
+      { type: "EGRESO", amount: 3000 },
+    ]);
+    expect(result).toEqual({ totalIngreso: 10000, totalEgreso: 3000, net: 7000 });
+  });
+});
+
+describe("isAnnulledPair", () => {
+  it("flags the annulled original and the compensating reversal only", () => {
+    expect(isAnnulledPair({ reversedAt: new Date() })).toBe(true);
+    expect(isAnnulledPair({ kind: "reversal" })).toBe(true);
+    expect(isAnnulledPair({ kind: "consumo", reversedAt: null })).toBe(false);
+    expect(isAnnulledPair({ kind: null })).toBe(false);
+    expect(isAnnulledPair({})).toBe(false);
   });
 });
 

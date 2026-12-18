@@ -1,7 +1,7 @@
 import { movementLock, MOVEMENT_LOCK_INCLUDE, LOCKED_MOVEMENT_ERROR } from "./movementLock";
 import { prisma } from "@/lib/prisma";
 import type { AccountFormInput, MovementFormValues } from "./schema";
-import { computeAccountBalance, summarizeGroupedByType } from "./balance";
+import { computeAccountBalance, summarizeGroupedByType, NOT_ANNULLED_WHERE } from "./balance";
 
 // ── Accounts ──────────────────────────────────────────────────────────────────
 
@@ -69,7 +69,12 @@ export async function listMovementsFiltered(opts: {
     prisma.movement.count({ where }),
     // Aggregate over the FULL filtered set (not just the page) so the summary
     // row stays correct regardless of pagination.
-    prisma.movement.groupBy({ by: ["type"], where, _sum: { amount: true } }),
+    // Annulled pairs stay in the list but not in ingreso/egreso.
+    prisma.movement.groupBy({
+      by: ["type"],
+      where: { AND: [where, NOT_ANNULLED_WHERE] },
+      _sum: { amount: true },
+    }),
   ]);
 
   const { totalIngreso, totalEgreso } = summarizeGroupedByType(

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { summarizeMovements } from "@/lib/finanzas/balance";
+import { summarizeMovements, NOT_ANNULLED_WHERE } from "@/lib/finanzas/balance";
 import type { EventState } from "@/lib/events/schema";
 import { computeEventFinancials } from "@/lib/events/financials";
 
@@ -68,7 +68,11 @@ export async function getEventPerformanceReport(filter: EventFilter) {
 export async function getBalanceSummaryCards(from: Date, to: Date, state?: EventState) {
   const [events, movements] = await Promise.all([
     fetchEventsWithLines({ from, to, state }),
-    prisma.movement.findMany({ where: { date: { gte: from, lte: to } }, include: { account: true } }),
+    // An annulled movement and its compensation cancel out — neither is a cost.
+    prisma.movement.findMany({
+      where: { AND: [{ date: { gte: from, lte: to } }, NOT_ANNULLED_WHERE] },
+      include: { account: true },
+    }),
   ]);
 
   const ingresosEventos = events.reduce((s, e) => {
