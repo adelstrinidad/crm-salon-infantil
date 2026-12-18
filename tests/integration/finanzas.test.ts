@@ -103,6 +103,23 @@ describe("listMovementsFiltered", () => {
     expect(totalEgreso).toBe(25000); // EGRESO only — TRANSFERENCIA excluded
   });
 
+  it("leaves annulled pairs out of ingreso/egreso but lists and balances them", async () => {
+    const acc = await makeAccount();
+    const date = new Date("2026-06-01T12:00:00");
+    await makeMovement(acc.id, { type: "INGRESO", amount: 80000, date });
+    await makeMovement(acc.id, { type: "INGRESO", kind: "consumo", amount: 6000, date });
+    await makeMovement(acc.id, { type: "INGRESO", amount: 15000, date, reversedAt: date });
+    await makeMovement(acc.id, { type: "EGRESO", kind: "reversal", amount: 15000, date });
+
+    const { total, totalIngreso, totalEgreso } = await listMovementsFiltered({});
+    expect(total).toBe(4);
+    expect(totalIngreso).toBe(86000); // consumo counts; annulled cobro doesn't
+    expect(totalEgreso).toBe(0); // compensation isn't an expense
+
+    const [account] = await getAccountsWithBalance();
+    expect(account.balance).toBe(86000); // the pair nets to zero in the account
+  });
+
   it("filters by account", async () => {
     const a = await makeAccount();
     const b = await makeAccount();

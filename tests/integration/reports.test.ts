@@ -121,6 +121,22 @@ describe("getBalanceSummaryCards", () => {
     // 1000 - 200 - 400 - 500
     expect(cards.balanceTotal).toBe(-100);
   });
+
+  it("ignores annulled movements and their compensating reversals", async () => {
+    const acc = await makeAccount();
+    const date = new Date("2026-06-05T12:00:00");
+    await makeMovement(acc.id, { type: "EGRESO", amount: 300, date });
+    // Annulled cobro: original INGRESO flagged + compensating EGRESO.
+    await makeMovement(acc.id, { type: "INGRESO", amount: 700, date, reversedAt: date });
+    await makeMovement(acc.id, { type: "EGRESO", kind: "reversal", amount: 700, date });
+    // Annulled pago: original EGRESO flagged + compensating INGRESO.
+    await makeMovement(acc.id, { type: "EGRESO", amount: 400, date, reversedAt: date });
+    await makeMovement(acc.id, { type: "INGRESO", kind: "reversal", amount: 400, date });
+
+    const cards = await getBalanceSummaryCards(RANGE_FROM, RANGE_TO);
+    expect(cards.otrosEgresos).toBe(300);
+    expect(cards.balanceTotal).toBe(-300);
+  });
 });
 
 describe("getMovementSummary", () => {
@@ -133,6 +149,20 @@ describe("getMovementSummary", () => {
     expect(summary.totalIngreso).toBe(9000);
     expect(summary.totalEgreso).toBe(4000);
     expect(summary.net).toBe(5000);
+  });
+
+  it("leaves annulled pairs out of the totals but keeps them in the list", async () => {
+    const acc = await makeAccount();
+    const date = new Date("2026-06-15T12:00:00");
+    await makeMovement(acc.id, { type: "INGRESO", amount: 9000, date });
+    await makeMovement(acc.id, { type: "INGRESO", amount: 2500, date, reversedAt: date });
+    await makeMovement(acc.id, { type: "EGRESO", kind: "reversal", amount: 2500, date });
+
+    const summary = await getMovementSummary(RANGE_FROM, RANGE_TO);
+    expect(summary.movements).toHaveLength(3); // money trail stays visible
+    expect(summary.totalIngreso).toBe(9000);
+    expect(summary.totalEgreso).toBe(0);
+    expect(summary.net).toBe(9000);
   });
 });
 
