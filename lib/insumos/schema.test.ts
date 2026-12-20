@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { insumoSchema } from "./schema";
+import { insumoSchema, insumoQuickSchema } from "./schema";
 
 describe("insumoSchema", () => {
   it("accepts a valid insumo and converts eventPrice pesos → cents", () => {
@@ -57,5 +57,25 @@ describe("insumoSchema", () => {
   it("rejects negative or non-integer stock", () => {
     expect(insumoSchema.safeParse({ name: "X", unit: "kg", stockQty: -1, minStock: 0, eventPrice: "0" }).success).toBe(false);
     expect(insumoSchema.safeParse({ name: "X", unit: "kg", stockQty: 1.5, minStock: 0, eventPrice: "0" }).success).toBe(false);
+  });
+});
+
+describe("insumoQuickSchema (Nuevo insumo from a purchase)", () => {
+  it("always starts the insumo at stock 0, whatever the input carries", () => {
+    const parsed = insumoQuickSchema.parse({
+      name: "Servilletas",
+      unit: "caja",
+      minStock: 2,
+      eventPrice: "250",
+      stockQty: 40, // stray field — the purchase brings the stock, not this
+    });
+    expect(parsed.stockQty).toBe(0);
+    expect(parsed.minStock).toBe(2);
+    expect(parsed.eventPrice).toBe(25000);
+  });
+
+  it("still requires a name and a valid unit", () => {
+    expect(insumoQuickSchema.safeParse({ name: "", unit: "kg", minStock: 0, eventPrice: "0" }).success).toBe(false);
+    expect(insumoQuickSchema.safeParse({ name: "X", unit: "metro", minStock: 0, eventPrice: "0" }).success).toBe(false);
   });
 });

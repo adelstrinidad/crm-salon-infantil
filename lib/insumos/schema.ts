@@ -36,3 +36,16 @@ export const insumoSchema = insumoFormInputSchema.transform((data) => ({
 }));
 
 export type InsumoFormValues = z.output<typeof insumoSchema>;
+
+// Quick create from the purchase form ("Nuevo insumo"). No stock field: the
+// purchase being recorded is what brings the units in, so the insumo is born
+// with stockQty 0 — taking a starting stock here would count it twice.
+export const insumoQuickFormInputSchema = insumoFormInputSchema.omit({ stockQty: true });
+
+export type InsumoQuickFormInput = z.infer<typeof insumoQuickFormInputSchema>;
+
+export const insumoQuickSchema = insumoQuickFormInputSchema.transform((data) => ({
+  ...data,
+  stockQty: 0,
+  eventPrice: parsePesosToCents(data.eventPrice),
+}));

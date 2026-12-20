@@ -21,6 +21,10 @@ import { Money } from "@/components/ui/money";
 import { parsePesosToCents, formatMoney } from "@/lib/money";
 import { computeCompraTotal } from "@/lib/compras/calc";
 import { cn } from "@/lib/utils";
+import type { ProveedorFormValues } from "@/lib/proveedores/schema";
+import type { InsumoQuickFormInput } from "@/lib/insumos/schema";
+import { NuevoProveedorModal, type CreateOptionResult } from "./NuevoProveedorModal";
+import { NuevoInsumoModal } from "./NuevoInsumoModal";
 
 type Option = { id: string; name: string };
 
@@ -28,6 +32,10 @@ type Props = {
   onSubmit: (data: CompraFormInput) => Promise<{ ok: boolean; error?: string }>;
   proveedores: Option[];
   insumos: Option[];
+  // Inline "Nuevo proveedor" / "Nuevo insumo": register one without leaving
+  // (and losing) the purchase being loaded.
+  createProveedor: (data: ProveedorFormValues) => Promise<CreateOptionResult>;
+  createInsumo: (data: InsumoQuickFormInput) => Promise<CreateOptionResult>;
   cancelHref?: string;
 };
 
@@ -38,9 +46,22 @@ const todayLocal = () => {
   return `${d.getFullYear()}-${m}-${day}`;
 };
 
-export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/compras" }: Props) {
+const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, "es");
+
+export function CompraForm({
+  onSubmit,
+  proveedores: initialProveedores,
+  insumos: initialInsumos,
+  createProveedor,
+  createInsumo,
+  cancelHref = "/compras",
+}: Props) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [proveedores, setProveedores] = useState<Option[]>(initialProveedores);
+  const [insumos, setInsumos] = useState<Option[]>(initialInsumos);
+  const [showNuevoProveedor, setShowNuevoProveedor] = useState(false);
+  const [showNuevoInsumo, setShowNuevoInsumo] = useState(false);
 
   const {
     register,
@@ -72,6 +93,25 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
     })),
   );
 
+  const handleProveedorCreated = (p: Option) => {
+    setProveedores((prev) => [...prev, p].sort(byName));
+    setValue("proveedorId", p.id, { shouldValidate: true });
+    setShowNuevoProveedor(false);
+  };
+
+  // The new insumo goes into the first line still without one; if every line
+  // is taken, it gets a line of its own.
+  const handleInsumoCreated = (insumo: Option) => {
+    setInsumos((prev) => [...prev, insumo].sort(byName));
+    const emptyIndex = (watchLines ?? []).findIndex((l) => !l.insumoId);
+    if (emptyIndex >= 0) {
+      setValue(`lines.${emptyIndex}.insumoId` as const, insumo.id, { shouldValidate: true });
+    } else {
+      append({ insumoId: insumo.id, qty: "1", unitCost: "" });
+    }
+    setShowNuevoInsumo(false);
+  };
+
   const submit = handleSubmit(async (data) => {
     setServerError(null);
     const result = await onSubmit(data);
@@ -84,26 +124,40 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-2xl">
+    <>
+    <form onSubmit={submit} noValidate className="space-y-6 max-w-2xl">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1">
           <Label htmlFor="proveedorId">Proveedor *</Label>
-          <div className="w-full">
-            <input type="hidden" {...register("proveedorId")} />
-            <Select
-              items={Object.fromEntries(proveedores.map((p) => [p.id, p.name]))}
-              value={watchProveedor ?? ""}
-              onValueChange={(v) => setValue("proveedorId", v as string, { shouldValidate: true })}
+          {/* The "Nuevo" button sits beside the select (same h-9), not in the
+              label row, so this column's control lines up with Fecha. */}
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <input type="hidden" {...register("proveedorId")} />
+              <Select
+                items={Object.fromEntries(proveedores.map((p) => [p.id, p.name]))}
+                value={watchProveedor ?? ""}
+                onValueChange={(v) => setValue("proveedorId", v as string, { shouldValidate: true })}
+              >
+                <SelectTrigger className="w-full" aria-label="Proveedor">
+                  <SelectValue placeholder="Seleccionar…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {proveedores.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Nuevo proveedor"
+              onClick={() => setShowNuevoProveedor(true)}
             >
-              <SelectTrigger className="w-full" aria-label="Proveedor">
-                <SelectValue placeholder="Seleccionar…" />
-              </SelectTrigger>
-              <SelectContent>
-                {proveedores.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <Plus className="size-4" />
+              Nuevo
+            </Button>
           </div>
           {errors.proveedorId && <p className="text-sm text-destructive">{errors.proveedorId.message}</p>}
         </div>
@@ -116,17 +170,23 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
 
       {/* Line items */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Label>Insumos comprados *</Label>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => append({ insumoId: "", qty: "1", unitCost: "" })}
-          >
-            <Plus className="size-4" />
-            Agregar línea
-          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowNuevoInsumo(true)}>
+              <Plus className="size-4" />
+              Nuevo insumo
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => append({ insumoId: "", qty: "1", unitCost: "" })}
+            >
+              <Plus className="size-4" />
+              Agregar línea
+            </Button>
+          </div>
         </div>
 
         {errors.lines?.message && <p className="text-sm text-destructive">{errors.lines.message}</p>}
@@ -135,7 +195,7 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
           {fields.map((field, i) => (
             <div
               key={field.id}
-              className="grid grid-cols-1 sm:grid-cols-[1fr_5rem_8rem_auto] gap-2 sm:items-end rounded-lg border border-border bg-card p-3"
+              className="grid grid-cols-1 sm:grid-cols-[1fr_5rem_8rem_auto] gap-2 sm:items-start rounded-lg border border-border bg-card p-3"
             >
               <div className="space-y-1">
                 <Label htmlFor={`lines.${i}.insumoId`} className="text-xs">Insumo</Label>
@@ -192,16 +252,26 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
                 )}
               </div>
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Quitar línea ${i + 1}`}
-                disabled={fields.length === 1}
-                onClick={() => remove(i)}
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              {/* Top-aligned like the fields (an error under one field must not
+                  shift the others): a label-height spacer keeps the button on
+                  the control row, centered on its h-9. */}
+              <div className="space-y-1">
+                <span aria-hidden className="hidden sm:block text-xs leading-none invisible">
+                  &nbsp;
+                </span>
+                <div className="flex h-9 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Quitar línea ${i + 1}`}
+                    disabled={fields.length === 1}
+                    onClick={() => remove(i)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
             </div>
           ))}
         </div>
@@ -228,5 +298,21 @@ export function CompraForm({ onSubmit, proveedores, insumos, cancelHref = "/comp
         </Link>
       </div>
     </form>
+
+    {/* Outside the purchase <form>: a portal still bubbles React events up its
+        tree, so a nested modal form would also submit the purchase. */}
+    <NuevoProveedorModal
+      open={showNuevoProveedor}
+      onClose={() => setShowNuevoProveedor(false)}
+      onCreated={handleProveedorCreated}
+      createProveedor={createProveedor}
+    />
+    <NuevoInsumoModal
+      open={showNuevoInsumo}
+      onClose={() => setShowNuevoInsumo(false)}
+      onCreated={handleInsumoCreated}
+      createInsumo={createInsumo}
+    />
+    </>
   );
 }
