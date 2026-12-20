@@ -6,10 +6,18 @@ import { parsePesosToCents } from "@/lib/money";
 // the typed, cents-based shape the service layer consumes. The server action
 // parses with `compraSchema`; the form types itself with `CompraFormInput`.
 
+// Positivity lives here, not only in the transform, so the form shows it under
+// the field (client + server run the same rules).
 const lineInputSchema = z.object({
   insumoId: z.string().min(1, "Elegí un insumo"),
-  qty: z.string().min(1, "Cantidad requerida"),
-  unitCost: z.string().min(1, "Costo requerido"),
+  qty: z
+    .string()
+    .min(1, "Cantidad requerida")
+    .refine((v) => /^\d+$/.test(v.trim()) && Number.parseInt(v, 10) > 0, "Cantidad inválida"),
+  unitCost: z
+    .string()
+    .min(1, "Costo requerido")
+    .refine((v) => parsePesosToCents(v) > 0, "Costo inválido"),
 });
 
 export const compraFormInputSchema = z.object({
@@ -21,19 +29,13 @@ export const compraFormInputSchema = z.object({
 export type CompraFormInput = z.infer<typeof compraFormInputSchema>;
 
 // Validated, typed purchase ready for the service layer. qty → whole units,
-// unitCost → cents. Rejects non-positive quantities/costs after coercion.
-export const compraSchema = compraFormInputSchema.transform((d, ctx) => {
-  const lines = d.lines.map((l, i) => {
-    const qty = Number.parseInt(l.qty, 10);
-    const unitCost = parsePesosToCents(l.unitCost);
-    if (!Number.isInteger(qty) || qty <= 0) {
-      ctx.addIssue({ code: "custom", message: "Cantidad inválida", path: ["lines", i, "qty"] });
-    }
-    if (unitCost <= 0) {
-      ctx.addIssue({ code: "custom", message: "Costo inválido", path: ["lines", i, "unitCost"] });
-    }
-    return { insumoId: l.insumoId, qty, unitCost };
-  });
+// unitCost → cents (both already checked positive by the input schema).
+export const compraSchema = compraFormInputSchema.transform((d) => {
+  const lines = d.lines.map((l) => ({
+    insumoId: l.insumoId,
+    qty: Number.parseInt(l.qty, 10),
+    unitCost: parsePesosToCents(l.unitCost),
+  }));
   return {
     proveedorId: d.proveedorId,
     date: new Date(d.date),

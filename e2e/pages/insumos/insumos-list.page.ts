@@ -44,6 +44,15 @@ export class InsumosListPage {
   }
 
   /**
+   * Table row of the given supply (to read its stock and price cells).
+   * @param {string} name - Supply name.
+   * @returns {Locator}
+   */
+  row(name: string): Locator {
+    return this.page.getByRole("row").filter({ hasText: name });
+  }
+
+  /**
    * Open a supply's detail page by clicking its name link.
    * @param {string} name - Supply name.
    * @returns {Promise<void>}

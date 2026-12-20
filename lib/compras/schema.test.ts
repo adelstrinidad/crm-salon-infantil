@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compraSchema } from "./schema";
+import { compraSchema, compraFormInputSchema } from "./schema";
 
 describe("compraSchema (transform)", () => {
   it("parses qty to int and unitCost pesos→cents, date to Date", () => {
@@ -51,5 +51,31 @@ describe("compraSchema (transform)", () => {
       lines: [{ insumoId: "i1", qty: "1", unitCost: "8" }],
     });
     expect(r.success).toBe(false);
+  });
+});
+
+// The form validates with the input schema: positivity must surface there, on
+// the line's own field, so the message shows under it (not only server-side).
+describe("compraFormInputSchema (line fields)", () => {
+  const base = { proveedorId: "p1", date: "2026-06-10" };
+  const issuesFor = (line: { insumoId: string; qty: string; unitCost: string }) => {
+    const r = compraFormInputSchema.safeParse({ ...base, lines: [line] });
+    return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  };
+
+  it("flags a zero, negative or fractional quantity on the qty field", () => {
+    for (const qty of ["0", "-2", "1.5", "abc"]) {
+      expect(issuesFor({ insumoId: "i1", qty, unitCost: "8" })).toContain("lines.0.qty: Cantidad inválida");
+    }
+  });
+
+  it("flags a zero or negative cost on the unitCost field", () => {
+    for (const unitCost of ["0", "-1"]) {
+      expect(issuesFor({ insumoId: "i1", qty: "1", unitCost })).toContain("lines.0.unitCost: Costo inválido");
+    }
+  });
+
+  it("accepts a whole positive quantity and a positive cost", () => {
+    expect(issuesFor({ insumoId: "i1", qty: "3", unitCost: "0.5" })).toEqual([]);
   });
 });
