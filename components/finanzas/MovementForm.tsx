@@ -68,7 +68,7 @@ export function MovementForm({
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-md">
+    <form noValidate onSubmit={submit} className="space-y-6 max-w-md">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1">
           <Label htmlFor="type">Tipo</Label>
@@ -94,6 +94,7 @@ export function MovementForm({
         <div className="space-y-1">
           <Label htmlFor="amount">Monto</Label>
           <Input id="amount" type="number" step="0.01" {...register("amount")} />
+          {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
         </div>
       </div>
 

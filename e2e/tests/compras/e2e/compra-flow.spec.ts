@@ -1,4 +1,5 @@
 import { test, expect } from "../../../fixtures/pom/test-options";
+import { Messages } from "../../../enums/app/messages";
 import { generateProveedor } from "../../../test-data/factories/proveedores/proveedor.factory";
 import { generateInsumo } from "../../../test-data/factories/insumos/insumo.factory";
 import { generateCompraLine } from "../../../test-data/factories/compras/compra-line.factory";
@@ -48,7 +49,7 @@ test.describe("Compras — purchase + settlement flow", () => {
 
       await test.step("Then the purchase is marked Pagada", async () => {
         const row = pagoProveedoresPage.rowByText(proveedor.name);
-        await expect(row.getByText("Pagada")).toBeVisible();
+        await expect(row.getByText(Messages.COMPRA_PAID)).toBeVisible();
       });
     },
   );

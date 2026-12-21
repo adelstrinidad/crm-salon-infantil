@@ -20,12 +20,23 @@ const lineInputSchema = z.object({
     .refine((v) => parsePesosToCents(v) > 0, "Costo inválido"),
 });
 
-export const compraFormInputSchema = z.object({
-  proveedorId: z.string().min(1, "Elegí un proveedor"),
-  date: z.string().min(1, "La fecha es requerida"),
-  notes: z.string().optional(),
-  lines: z.array(lineInputSchema).min(1, "Agregá al menos un insumo"),
-});
+// "Ya está pagada": the purchase was paid when it was bought, so it is recorded
+// and settled in one step (EGRESO from `paidAccountId`). Unchecked, the compra
+// stays Pendiente and is paid later from Pago proveedores.
+export const compraFormInputSchema = z
+  .object({
+    proveedorId: z.string().min(1, "Elegí un proveedor"),
+    date: z.string().min(1, "La fecha es requerida"),
+    notes: z.string().optional(),
+    lines: z.array(lineInputSchema).min(1, "Agregá al menos un insumo"),
+    alreadyPaid: z.boolean().optional(),
+    paidAccountId: z.string().optional(),
+  })
+  .superRefine((d, ctx) => {
+    if (d.alreadyPaid && !d.paidAccountId) {
+      ctx.addIssue({ code: "custom", message: "Elegí la cuenta del pago", path: ["paidAccountId"] });
+    }
+  });
 export type CompraFormInput = z.infer<typeof compraFormInputSchema>;
 
 // Validated, typed purchase ready for the service layer. qty → whole units,
@@ -42,6 +53,7 @@ export const compraSchema = compraFormInputSchema.transform((d) => {
     // Conditional spread keeps `notes` an optional key (`notes?: string`) so
     // callers may omit it entirely instead of passing `notes: undefined`.
     ...(d.notes ? { notes: d.notes } : {}),
+    ...(d.alreadyPaid && d.paidAccountId ? { paidFromAccountId: d.paidAccountId } : {}),
     lines,
   };
 });

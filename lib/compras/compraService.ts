@@ -12,6 +12,10 @@ import type { AuditActors } from "@/lib/audit/actors";
 // line's insumo stock by the purchased qty. The total is derived from the lines
 // (never trusted from the client). Either everything commits or nothing does, so
 // stock can never drift from the recorded lines.
+//
+// With `paidFromAccountId` ("Ya está pagada") the same transaction also posts
+// the EGRESO and marks the compra paid, dated on the purchase date — exactly
+// what settleCompraPayment would record later, minus the second step.
 export async function createCompra(data: CompraValues) {
   const total = computeCompraTotal(data.lines);
   return prisma.$transaction(async (tx) => {
@@ -38,8 +42,31 @@ export async function createCompra(data: CompraValues) {
         compraId: compra.id,
       });
     }
-    return compra;
+    if (!data.paidFromAccountId) return compra;
+
+    const [account, proveedor] = await Promise.all([
+      tx.account.findUnique({ where: { id: data.paidFromAccountId } }),
+      tx.proveedor.findUniqueOrThrow({ where: { id: data.proveedorId } }),
+    ]);
+    if (!account) throw new Error("Cuenta no encontrada");
+    const movement = await tx.movement.create({
+      data: {
+        accountId: account.id,
+        type: "EGRESO",
+        amount: total,
+        description: compraPaymentDescription(proveedor.name, data.lines.length),
+        date: data.date,
+      },
+    });
+    return tx.compra.update({
+      where: { id: compra.id },
+      data: { paid: true, paidAt: data.date, paidMovementId: movement.id },
+    });
   });
+}
+
+function compraPaymentDescription(proveedorName: string, lineCount: number) {
+  return `Compra ${proveedorName} — ${lineCount} insumo${lineCount !== 1 ? "s" : ""}`;
 }
 
 // Filtered + sorted + paginated list for the compras table. `q` matches the
@@ -153,12 +180,11 @@ export async function settleCompraPayment(
   if (compra.paid) return { ok: false, error: "Ya está pagada" };
   if (compra.total <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
-  const n = compra._count.lines;
   await payCompra(compraId, {
     accountId,
     type: "EGRESO",
     amount: compra.total,
-    description: `Compra ${compra.proveedor.name} — ${n} insumo${n !== 1 ? "s" : ""}`,
+    description: compraPaymentDescription(compra.proveedor.name, compra._count.lines),
     date: new Date(),
     toAccountId: undefined,
     eventId: undefined,

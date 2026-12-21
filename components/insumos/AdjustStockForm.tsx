@@ -52,7 +52,7 @@ export function AdjustStockForm({ insumoId }: { insumoId: string }) {
   });
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form noValidate onSubmit={submit} className="space-y-4">
       <input type="hidden" {...register("insumoId")} />
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_6rem] gap-3">
         <div className="space-y-1">

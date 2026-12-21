@@ -36,6 +36,8 @@ type Props = {
   // (and losing) the purchase being loaded.
   createProveedor: (data: ProveedorFormValues) => Promise<CreateOptionResult>;
   createInsumo: (data: InsumoQuickFormInput) => Promise<CreateOptionResult>;
+  // Accounts for "Ya está pagada" (record + pay in one step).
+  accounts: Option[];
   cancelHref?: string;
 };
 
@@ -54,6 +56,7 @@ export function CompraForm({
   insumos: initialInsumos,
   createProveedor,
   createInsumo,
+  accounts,
   cancelHref = "/compras",
 }: Props) {
   const router = useRouter();
@@ -77,6 +80,8 @@ export function CompraForm({
       date: todayLocal(),
       notes: "",
       lines: [{ insumoId: "", qty: "1", unitCost: "" }],
+      alreadyPaid: false,
+      paidAccountId: "",
     },
   });
 
@@ -84,6 +89,8 @@ export function CompraForm({
 
   const watchLines = watch("lines");
   const watchProveedor = watch("proveedorId");
+  const watchAlreadyPaid = watch("alreadyPaid");
+  const watchPaidAccount = watch("paidAccountId");
 
   // Live preview in cents from the raw string inputs.
   const totalCents = computeCompraTotal(
@@ -285,6 +292,46 @@ export function CompraForm({
       <div className="space-y-1">
         <Label htmlFor="notes">Notas</Label>
         <Input id="notes" {...register("notes")} placeholder="Opcional" />
+      </div>
+
+      <div className="space-y-3 rounded-lg border border-border bg-card p-3">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            {...register("alreadyPaid")}
+            disabled={accounts.length === 0}
+            className="size-4 rounded border-input"
+          />
+          Ya está pagada
+        </label>
+        <p className="text-xs text-muted-foreground">
+          {accounts.length === 0
+            ? "Para registrarla pagada primero creá una cuenta en Finanzas. Si no, queda Pendiente."
+            : "Registra también el egreso por el total en la cuenta elegida. Si no, queda Pendiente y se paga desde Pago proveedores."}
+        </p>
+        {watchAlreadyPaid && (
+          <div className="space-y-1 sm:max-w-xs">
+            <Label htmlFor="paidAccountId">Cuenta del pago *</Label>
+            <div>
+              <input type="hidden" {...register("paidAccountId")} />
+              <Select
+                items={Object.fromEntries(accounts.map((a) => [a.id, a.name]))}
+                value={watchPaidAccount ?? ""}
+                onValueChange={(v) => setValue("paidAccountId", v as string, { shouldValidate: true })}
+              >
+                <SelectTrigger className="w-full" aria-label="Cuenta del pago">
+                  <SelectValue placeholder="Seleccionar…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {errors.paidAccountId && <p className="text-sm text-destructive">{errors.paidAccountId.message}</p>}
+          </div>
+        )}
       </div>
 
       {serverError && <p className="text-sm text-destructive font-medium">{serverError}</p>}

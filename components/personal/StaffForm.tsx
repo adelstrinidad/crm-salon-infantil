@@ -42,7 +42,7 @@ export function StaffForm({ onSubmit, defaultValues, submitLabel }: StaffFormPro
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-md">
+    <form noValidate onSubmit={submit} className="space-y-6 max-w-md">
       <div className="space-y-1">
         <Label htmlFor="name">Nombre</Label>
         <Input id="name" {...register("name")} placeholder="Ana Torres" />
@@ -57,6 +57,7 @@ export function StaffForm({ onSubmit, defaultValues, submitLabel }: StaffFormPro
         <div className="space-y-1">
           <Label htmlFor="hourlyRate">Costo por hora</Label>
           <Input id="hourlyRate" type="number" step="0.01" {...register("hourlyRate")} />
+          {errors.hourlyRate && <p className="text-sm text-destructive">{errors.hourlyRate.message}</p>}
         </div>
       </div>
 

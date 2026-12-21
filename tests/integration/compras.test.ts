@@ -43,6 +43,67 @@ describe("createCompra", () => {
   });
 });
 
+describe("createCompra — ya está pagada", () => {
+  it("records the compra paid and posts its EGRESO in the same step", async () => {
+    const prov = await makeProveedor({ name: "Distribuidora Sur" });
+    const insumo = await makeInsumo({ stockQty: 0 });
+    const caja = await makeAccount({ name: "Caja" });
+    const date = new Date("2026-06-10T12:00:00");
+
+    const compra = await createCompra({
+      proveedorId: prov.id,
+      date,
+      paidFromAccountId: caja.id,
+      lines: [{ insumoId: insumo.id, qty: 3, unitCost: 1000 }],
+    });
+
+    expect(compra.paid).toBe(true);
+    expect(compra.paidAt).toEqual(date);
+    const movement = await prisma.movement.findUniqueOrThrow({ where: { id: compra.paidMovementId! } });
+    expect(movement).toMatchObject({
+      accountId: caja.id,
+      type: "EGRESO",
+      amount: 3000,
+      description: "Compra Distribuidora Sur — 1 insumo",
+    });
+    expect(movement.date).toEqual(date);
+    expect((await prisma.insumo.findUnique({ where: { id: insumo.id } }))!.stockQty).toBe(3);
+  });
+
+  it("rolls everything back when the account does not exist", async () => {
+    const prov = await makeProveedor();
+    const insumo = await makeInsumo({ stockQty: 2 });
+
+    await expect(
+      createCompra({
+        proveedorId: prov.id,
+        date: new Date("2026-06-10T12:00:00"),
+        paidFromAccountId: "no-such-account",
+        lines: [{ insumoId: insumo.id, qty: 5, unitCost: 100 }],
+      }),
+    ).rejects.toThrow("Cuenta no encontrada");
+
+    expect(await prisma.compra.count()).toBe(0);
+    expect(await prisma.movement.count()).toBe(0);
+    expect((await prisma.insumo.findUnique({ where: { id: insumo.id } }))!.stockQty).toBe(2);
+  });
+
+  it("cannot be paid again from Pago proveedores", async () => {
+    const prov = await makeProveedor();
+    const insumo = await makeInsumo();
+    const caja = await makeAccount();
+    const compra = await createCompra({
+      proveedorId: prov.id,
+      date: new Date("2026-06-10T12:00:00"),
+      paidFromAccountId: caja.id,
+      lines: [{ insumoId: insumo.id, qty: 1, unitCost: 500 }],
+    });
+
+    expect(await settleCompraPayment(compra.id, caja.id)).toEqual({ ok: false, error: "Ya está pagada" });
+    expect(await prisma.movement.count()).toBe(1);
+  });
+});
+
 describe("deleteCompra", () => {
   it("reverses the stock it added", async () => {
     const prov = await makeProveedor();

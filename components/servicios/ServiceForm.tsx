@@ -46,7 +46,7 @@ export function ServiceForm({ onSubmit, defaultValues, submitLabel, prestadores 
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-md">
+    <form noValidate onSubmit={submit} className="space-y-6 max-w-md">
       <div className="space-y-1">
         <Label htmlFor="name">Nombre del servicio</Label>
         <Input id="name" {...register("name")} placeholder="DJ, Catering, Decoración…" />
@@ -62,10 +62,12 @@ export function ServiceForm({ onSubmit, defaultValues, submitLabel, prestadores 
         <div className="space-y-1">
           <Label htmlFor="cost">Costo (lo que pagás)</Label>
           <Input id="cost" type="number" step="0.01" {...register("cost")} />
+          {errors.cost && <p className="text-sm text-destructive">{errors.cost.message}</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="price">Precio (lo que cobrás)</Label>
           <Input id="price" type="number" step="0.01" {...register("price")} />
+          {errors.price && <p className="text-sm text-destructive">{errors.price.message}</p>}
         </div>
       </div>
 

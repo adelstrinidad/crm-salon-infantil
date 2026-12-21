@@ -3,10 +3,11 @@ import { createCompraAction, createProveedorFromCompraAction, createInsumoFromCo
 import { PageHeader } from "@/components/ui/page-header";
 import { listProveedores } from "@/lib/proveedores/proveedorService";
 import { listInsumos } from "@/lib/insumos/insumoService";
+import { listAccounts } from "@/lib/finanzas/finanzasService";
 
 // No "load proveedores/insumos first" gate: the form creates both inline.
 export default async function NuevaCompraPage() {
-  const [proveedores, insumos] = await Promise.all([listProveedores(), listInsumos()]);
+  const [proveedores, insumos, accounts] = await Promise.all([listProveedores(), listInsumos(), listAccounts()]);
 
   return (
     <div>
@@ -17,6 +18,7 @@ export default async function NuevaCompraPage() {
         insumos={insumos}
         createProveedor={createProveedorFromCompraAction}
         createInsumo={createInsumoFromCompraAction}
+        accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
       />
     </div>
   );

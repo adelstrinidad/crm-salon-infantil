@@ -1,5 +1,6 @@
 import { test, expect } from "../../../fixtures/pom/test-options";
 import { generateMovimiento } from "../../../test-data/factories/movimientos/movimiento.factory";
+import { InvalidMoney } from "../../../test-data/static/util/money";
 
 test.describe("Movimientos — CRUD", () => {
   test(
@@ -44,6 +45,26 @@ test.describe("Movimientos — CRUD", () => {
       await test.step("Then it stays on the form (no redirect)", async () => {
         await expect(page).toHaveURL(/\/finanzas\/movimientos\/nuevo$/);
         await expect(movimientoFormPage.errorMessage.first()).toBeVisible();
+      });
+    },
+  );
+
+  test(
+    "should reject a zero amount with a message under Monto",
+    { tag: "@regression" },
+    async ({ movimientoFormPage, page }) => {
+      await test.step("Given the new-movement form is open", async () => {
+        await movimientoFormPage.openNew();
+      });
+
+      await test.step("When submitting an Ingreso of $0", async () => {
+        await movimientoFormPage.fill(generateMovimiento({ amountPesos: InvalidMoney.ZERO.value }));
+        await movimientoFormPage.submitButton.click();
+      });
+
+      await test.step("Then it stays on the form and explains the amount", async () => {
+        await expect(page).toHaveURL(/\/finanzas\/movimientos\/nuevo$/);
+        await expect(page.getByText(InvalidMoney.ZERO.message)).toBeVisible();
       });
     },
   );

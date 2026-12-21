@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { parsePesosToCents } from "@/lib/money";
+import { pesosString } from "@/lib/validations/money";
 
 export const serviceFormInputSchema = z.object({
   name: z.string().min(1, "El nombre es requerido"),
   description: z.string().optional(),
-  cost: z.string(),
-  price: z.string(),
+  cost: pesosString(),
+  price: pesosString(),
   prestadorId: z.string().optional(),
 });
 

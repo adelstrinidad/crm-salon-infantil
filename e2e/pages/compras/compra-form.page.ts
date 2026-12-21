@@ -27,6 +27,26 @@ export class CompraFormPage {
   get dialog(): Locator {
     return this.page.getByRole("dialog");
   }
+  get alreadyPaidCheckbox(): Locator {
+    return this.page.getByRole("checkbox", { name: "Ya está pagada" });
+  }
+  get paidAccountTrigger(): Locator {
+    return this.page.getByLabel("Cuenta del pago", { exact: true });
+  }
+  get paidAccountError(): Locator {
+    return this.page.getByText("Elegí la cuenta del pago");
+  }
+
+  /**
+   * Check "Ya está pagada" and pick the account the payment came from.
+   * @param {string} accountName - Account name (visible option label).
+   * @returns {Promise<void>}
+   */
+  async markAlreadyPaid(accountName: string): Promise<void> {
+    await this.alreadyPaidCheckbox.check();
+    await this.paidAccountTrigger.click();
+    await this.page.getByRole("option", { name: accountName }).click();
+  }
 
   /**
    * Insumo picker trigger of one line.

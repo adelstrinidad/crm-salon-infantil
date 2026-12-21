@@ -274,6 +274,7 @@ export function EventForm({
   return (
     <form
       id={formId}
+      noValidate
       onSubmit={autosave ? (e) => e.preventDefault() : buildSubmit()}
       className={cn("space-y-6 max-w-2xl", stickyBar && "pb-20")}
     >

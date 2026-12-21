@@ -42,7 +42,7 @@ export function ProviderForm({ onSubmit, defaultValues, submitLabel }: ProviderF
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-md">
+    <form noValidate onSubmit={submit} className="space-y-6 max-w-md">
       <div className="space-y-1">
         <Label htmlFor="name">Nombre</Label>
         <Input id="name" {...register("name")} placeholder="Juan Pérez" />
@@ -57,6 +57,7 @@ export function ProviderForm({ onSubmit, defaultValues, submitLabel }: ProviderF
         <div className="space-y-1">
           <Label htmlFor="cost">Costo por evento</Label>
           <Input id="cost" type="number" step="0.01" {...register("cost")} />
+          {errors.cost && <p className="text-sm text-destructive">{errors.cost.message}</p>}
         </div>
       </div>
 
