@@ -63,10 +63,13 @@ export async function setStaffActualMinutes(
   staffId: string,
   actualMinutes: number | null,
 ) {
-  return prisma.eventStaff.update({
-    where: { eventId_staffId: { eventId, staffId } },
+  // A paid line's cost is settled: changing its hours would make the payment
+  // and the cost disagree. Annul the payment first to correct them.
+  const { count } = await prisma.eventStaff.updateMany({
+    where: { eventId, staffId, paid: false },
     data: { actualMinutes },
   });
+  if (count === 0) throw new Error("Las horas de un pago ya registrado no se pueden cambiar");
 }
 
 export async function setStaffPaid(eventId: string, staffId: string, paid: boolean) {

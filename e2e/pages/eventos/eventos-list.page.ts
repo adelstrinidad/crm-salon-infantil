@@ -23,6 +23,53 @@ export class EventosListPage {
   heading(name: string): Locator {
     return this.page.getByRole("heading", { name, exact: true });
   }
+  get cobroFilter(): Locator {
+    return this.page.getByRole("combobox", { name: "Cobro" });
+  }
+  get personalFilter(): Locator {
+    return this.page.getByRole("combobox", { name: "Personal" });
+  }
+  get filterButton(): Locator {
+    return this.page.getByRole("button", { name: "Filtrar" });
+  }
+
+  /**
+   * The table row of an event (desktop list).
+   * @param {string} name - Event name.
+   * @returns {Locator}
+   */
+  row(name: string): Locator {
+    return this.page.getByRole("row").filter({ hasText: name });
+  }
+
+  /**
+   * Narrow the list to events that still owe part of their price, through the
+   * "Cobro" filter, on top of a name search.
+   * @param {string} search - Name/client filter so the event lands on page 1.
+   * @returns {Promise<void>}
+   */
+  async filterSaldoPendiente(search: string): Promise<void> {
+    await this.goto(search);
+    await this.cobroFilter.click();
+    await this.page.getByRole("option", { name: "Con saldo pendiente" }).click();
+    await this.filterButton.click();
+    await this.page.waitForURL(/cobro=pendiente/);
+  }
+
+  /**
+   * Narrow the list to started/past events with employees missing real hours,
+   * through the "Personal" filter, on top of a name search.
+   * @param {string} search - Name/client filter so the event lands on page 1.
+   * @returns {Promise<void>}
+   */
+  async filterHorasPendientes(search: string): Promise<void> {
+    await this.goto(search);
+    await this.personalFilter.click();
+    await this.page.getByRole("option", { name: "Falta registro de horas" }).click();
+    await this.filterButton.click();
+    await this.page.waitForURL(/horas=falta/);
+  }
+
   get newButton(): Locator {
     return this.page.getByRole("link", { name: "Nuevo evento" });
   }

@@ -19,5 +19,10 @@ RESERVADO events can't overlap → always use `uniqueSlot()`.
 | 7 | Presupuestar (quote) → appears under Presupuestados, Reservar converts | `@e2e` | ☐ todo |
 | 8 | Edit autosave: change notes/estado → "Guardado" persists on reload | `@regression` | ☐ todo |
 | 9 | Created event appears on the Calendario | `@e2e` | ☐ todo |
+| 10 | Running event: log real hours from the detail page's Personal table ("Registrar") → flag clears → "Finalizar evento" → Cerrado | `@e2e` | ✅ automated |
+| 11 | SUPERVISOR logs hours, the finalize dialog lists what is pending (consumos abiertos) and warns only the admin can finish it later; after confirming lands on /eventos; admin sees Cerrado | `@e2e` | ✅ automated |
+| 12 | Closed event with a partial cobro: detail shows "Cerrado" + "Saldo $X"; the list's "Cobro: Con saldo pendiente" filter finds it with the same badge; after collecting the rest it reads "Pagado" and drops out of the filter | `@e2e` | ✅ automated |
+| 13 | Calendar chip of a running/closed event that still owes shows the "Saldo $X" marker, and a started/past event missing hours shows the "Falta registro de horas" marker (key next to the legend) | `@regression` | ☐ todo (rules covered by unit tests of paymentStatus / hoursPending; checked manually with a layout probe) |
+| 14 | Closed event finalized without hours: the list's "Personal: Falta registro de horas" filter finds it (Cerrado + Falta registro); after logging the hours it drops out | `@e2e` | ✅ automated |
 
 **Out of scope:** API-level (server actions only).

@@ -1,6 +1,9 @@
 // Domain layer: all event DB operations live here.
 // Server Actions and Route Handlers call these functions — they never import Prisma directly.
 import { prisma } from "@/lib/prisma";
+import { FINALIZABLE_STATE, FINALIZED_STATE } from "./finalize";
+import { hasSaldoPendiente, OWING_STATES } from "./paymentStatus";
+import { HOURS_STATES, STARTED_STATES } from "./hoursPending";
 import type { CobroValues, EventFormValues, EventState } from "./schema";
 import { parseEventSort } from "./listFilters";
 import { computeEventFinancials } from "./financials";
@@ -43,10 +46,16 @@ export async function listEventsFiltered(opts: {
   scope?: EventScope;
   now?: Date;
   sort?: string;
+  // Only events that still owe part of their price ("Con saldo pendiente").
+  saldoPendiente?: boolean;
+  // Only started/past events with an employee missing real hours
+  // ("Falta registro de horas" — same rule as needsHoursRegistration).
+  horasPendientes?: boolean;
   skip: number;
   take: number;
 }) {
-  const scope = scopeConstraints(opts.scope ?? "all", opts.now ?? new Date());
+  const now = opts.now ?? new Date();
+  const scope = scopeConstraints(opts.scope ?? "all", now);
   // The role's scope (window, states) is ANDed with the user's own filters.
   const scopeWhere: Prisma.EventWhereInput[] = [];
   if (scope.states) scopeWhere.push({ state: { in: [...scope.states] } });
@@ -78,21 +87,61 @@ export async function listEventsFiltered(opts: {
       : {}),
     ...(scopeWhere.length ? { AND: scopeWhere } : {}),
   };
+  const filters: Prisma.EventWhereInput[] = [where];
+  if (opts.horasPendientes) {
+    filters.push(
+      { state: { in: [...HOURS_STATES] } },
+      { staff: { some: { actualMinutes: null } } },
+      { OR: [{ state: { in: [...STARTED_STATES] } }, { startAt: { lte: now } }] },
+    );
+  }
+  // The balance is an aggregate over movements, which a Prisma `where` can't
+  // express — so resolve the owing ids first and filter the page on them.
+  const baseWhere: Prisma.EventWhereInput = filters.length > 1 ? { AND: filters } : where;
+  const pageWhere: Prisma.EventWhereInput = opts.saldoPendiente
+    ? { AND: [baseWhere, { id: { in: await idsWithSaldoPendiente(baseWhere) } }] }
+    : baseWhere;
 
   const { field, dir } = parseEventSort(opts.sort);
 
-  const [rows, total] = await Promise.all([
+  const [events, total] = await Promise.all([
     prisma.event.findMany({
-      where,
+      where: pageWhere,
       orderBy: { [field]: dir },
       skip: opts.skip,
       take: opts.take,
       // Pull just enough to derive the "falta registro de empleados" flag per row.
       include: { staff: { select: { actualMinutes: true } } },
     }),
-    prisma.event.count({ where }),
+    prisma.event.count({ where: pageWhere }),
   ]);
+  const cobrado = await getCobradoByEvent(events.map((e) => e.id));
+  const rows = events.map((e) => ({ ...e, cobrado: cobrado.get(e.id) ?? 0 }));
   return { rows, total };
+}
+
+// Live event cobros per event, in cents: INGRESO against the price (kind null
+// — consumo payments are outside it), not annulled. Same rule as
+// summarizeEventIncome, done in one grouped query for many events.
+export async function getCobradoByEvent(eventIds: string[]): Promise<Map<string, number>> {
+  if (eventIds.length === 0) return new Map();
+  const sums = await prisma.movement.groupBy({
+    by: ["eventId"],
+    where: { eventId: { in: eventIds }, type: "INGRESO", kind: null, reversedAt: null },
+    _sum: { amount: true },
+  });
+  return new Map(sums.map((g) => [g.eventId as string, g._sum.amount ?? 0]));
+}
+
+async function idsWithSaldoPendiente(where: Prisma.EventWhereInput): Promise<string[]> {
+  const candidates = await prisma.event.findMany({
+    where: { AND: [where, { state: { in: [...OWING_STATES] } }, { totalPrice: { gt: 0 } }] },
+    select: { id: true, state: true, totalPrice: true },
+  });
+  const cobrado = await getCobradoByEvent(candidates.map((e) => e.id));
+  return candidates
+    .filter((e) => hasSaldoPendiente(e.state, e.totalPrice, cobrado.get(e.id) ?? 0))
+    .map((e) => e.id);
 }
 
 export async function getEvent(id: string) {
@@ -217,6 +266,18 @@ export async function setEventState(id: string, state: EventState) {
   return prisma.event.update({ where: { id }, data: { state } });
 }
 
+// "Finalizar evento": EN_CURSO → CERRADO. The state check is part of the
+// update, so two clicks (or two people) can't race past it. Pending hours,
+// open consumos or an unpaid balance don't block it — they can be completed
+// afterwards (the confirm dialog lists them).
+export async function finalizeEvent(id: string) {
+  const { count } = await prisma.event.updateMany({
+    where: { id, state: FINALIZABLE_STATE },
+    data: { state: FINALIZED_STATE },
+  });
+  if (count === 0) throw new Error("Solo un evento en curso puede finalizarse");
+}
+
 // Record an event payment (cobro): create the INGRESO movement and, when the
 // collected total crosses a threshold, advance the event state — both in one
 // transaction so a movement is never recorded without its state change (or
@@ -265,6 +326,8 @@ export async function listEventsInRange(start: Date, end: Date) {
   return prisma.event.findMany({
     where: { startAt: { gte: start, lte: end } },
     orderBy: { startAt: "asc" },
+    // Enough to tell "falta registro de horas" (needsHoursRegistration).
+    include: { staff: { select: { actualMinutes: true } } },
   });
 }
 

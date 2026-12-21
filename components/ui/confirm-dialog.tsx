@@ -81,6 +81,8 @@ type ConfirmButtonProps = {
   children: ReactNode;
   title: string;
   description?: string;
+  /** Extra dialog content under the description (e.g. a list of warnings). */
+  body?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
   /** Runs on confirm. Return { ok: false, error } to keep the dialog open with the message. */
@@ -95,6 +97,7 @@ export function ConfirmButton({
   children,
   title,
   description,
+  body,
   confirmLabel,
   destructive = false,
   onConfirm,
@@ -143,7 +146,9 @@ export function ConfirmButton({
           setError(null);
           setOpen(false);
         }}
-      />
+      >
+        {body}
+      </ConfirmDialog>
     </>
   );
 }

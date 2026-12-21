@@ -1,4 +1,7 @@
-import { listEventsInRange } from "@/lib/events/eventService";
+import { listEventsInRange, getCobradoByEvent } from "@/lib/events/eventService";
+import { paymentBadgeFor } from "@/lib/events/paymentStatus";
+import { needsHoursRegistration } from "@/lib/events/hoursPending";
+import { formatMoney } from "@/lib/money";
 import { fetchArgentineHolidaysForYears } from "@/lib/calendar/holidays";
 import { CalendarClient } from "@/components/calendario/CalendarClient";
 import { requireSession } from "@/lib/auth/session";
@@ -20,6 +23,19 @@ export default async function CalendarioPage({ searchParams }: Props) {
     listEventsInRange(start, end),
     fetchArgentineHolidaysForYears([year - 1, year, year + 1]),
   ]);
+  // Running/closed events that still owe get a "Saldo $X" marker on their chip
+  // (their state no longer says it). Money → only for roles that see prices.
+  const seesPrices = canRole(user.role, "ver.precios");
+  const cobrado = seesPrices
+    ? await getCobradoByEvent(
+        events.filter((e) => paymentBadgeFor(e.state, e.totalPrice, 0) != null).map((e) => e.id),
+      )
+    : new Map<string, number>();
+  const saldoLabel = (e: (typeof events)[number]) => {
+    if (!seesPrices) return undefined;
+    const badge = paymentBadgeFor(e.state, e.totalPrice, cobrado.get(e.id) ?? 0);
+    return badge?.kind === "saldo" ? `Saldo ${formatMoney(badge.saldo)}` : undefined;
+  };
 
   return (
     <CalendarClient
@@ -30,6 +46,8 @@ export default async function CalendarioPage({ searchParams }: Props) {
         endMs: new Date(e.endAt).getTime(),
         state: e.state,
         eventType: e.eventType,
+        saldoLabel: saldoLabel(e),
+        hoursPending: needsHoursRegistration(e, now),
       }))}
       holidays={holidays}
       defaultDateMs={new Date(year, now.getMonth(), now.getDate()).getTime()}

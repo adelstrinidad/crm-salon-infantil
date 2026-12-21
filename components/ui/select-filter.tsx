@@ -26,12 +26,15 @@ export function SelectFilter({
   allLabel,
   options,
   className,
+  ariaLabel,
 }: {
   name: string;
   defaultValue?: string;
   allLabel: string;
   options: Option[];
   className?: string;
+  // Accessible name for the trigger (the visible <label> isn't associated).
+  ariaLabel?: string;
 }) {
   const [value, setValue] = useState(defaultValue || ALL);
 
@@ -47,7 +50,7 @@ export function SelectFilter({
     <div className="w-full">
       <input type="hidden" name={name} value={value === ALL ? "" : value} />
       <Select items={items} value={value} onValueChange={(v) => setValue((v as string) ?? ALL)}>
-        <SelectTrigger className={cn("w-full", className)}>
+        <SelectTrigger className={cn("w-full", className)} aria-label={ariaLabel}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

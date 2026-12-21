@@ -20,10 +20,17 @@ import { requireSession } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 import { eventScopeFor, OPERABLE_STATES, type EventScope } from "@/lib/events/visibility";
+import { paymentBadgeFor } from "@/lib/events/paymentStatus";
+import { PaymentBadge } from "@/components/eventos/PaymentBadge";
+
+// "Cobro" filter value for events that still owe part of their price.
+const COBRO_PENDIENTE = "pendiente";
+// "Personal" filter value for started/past events missing real hours.
+const HORAS_FALTA = "falta";
 
 function StaffPendingBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border bg-amber-100/70 text-amber-900 border-amber-200 px-2 py-0.5 text-[11px] font-medium">
+    <span className="inline-flex items-center rounded-full border bg-amber-100/70 text-amber-900 border-amber-200 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap">
       Falta registro
     </span>
   );
@@ -44,6 +51,8 @@ type Props = {
     from?: string;
     to?: string;
     sort?: string;
+    cobro?: string;
+    horas?: string;
   }>;
 };
 
@@ -69,6 +78,9 @@ export default async function EventosPage({ searchParams }: Props) {
   const from = params.from ? new Date(params.from + "T00:00:00") : undefined;
   const to = params.to ? new Date(params.to + "T23:59:59") : undefined;
   const sort = params.sort || DEFAULT_EVENT_SORT;
+  // Money filter only for roles that see prices.
+  const saldoPendiente = seesPrices && params.cobro === COBRO_PENDIENTE;
+  const horasPendientes = params.horas === HORAS_FALTA;
 
   const [{ rows, total }, eventTypes] = await Promise.all([
     listEventsFiltered({
@@ -79,6 +91,8 @@ export default async function EventosPage({ searchParams }: Props) {
       to,
       scope,
       sort,
+      saldoPendiente,
+      horasPendientes,
       skip: pageParams.skip,
       take: pageParams.take,
     }),
@@ -87,6 +101,7 @@ export default async function EventosPage({ searchParams }: Props) {
   const { rows: events, page, pageCount } = buildPaginated(rows, total, pageParams);
   type EventRow = (typeof events)[number];
   const isStaffPending = (e: EventRow) => e.staff.some((s) => s.actualMinutes == null);
+  const paymentBadge = (e: EventRow) => (seesPrices ? paymentBadgeFor(e.state, e.totalPrice, e.cobrado) : null);
 
   // Filters that should be preserved across pager links.
   const filterQuery = {
@@ -96,9 +111,11 @@ export default async function EventosPage({ searchParams }: Props) {
     from: params.from,
     to: params.to,
     sort: params.sort,
+    cobro: saldoPendiente ? COBRO_PENDIENTE : undefined,
+    horas: horasPendientes ? HORAS_FALTA : undefined,
   };
   const hasFilters = Boolean(
-    params.q || params.state || params.eventType || params.from || params.to,
+    params.q || params.state || params.eventType || params.from || params.to || saldoPendiente || horasPendientes,
   );
 
   return (
@@ -149,6 +166,28 @@ export default async function EventosPage({ searchParams }: Props) {
               defaultValue={params.eventType ?? ""}
               allLabel="Todos"
               options={eventTypes.map((t) => ({ value: t.name, label: t.name }))}
+            />
+          </div>
+          {seesPrices && (
+            <div className="space-y-1 w-full sm:w-48">
+              <label className="text-sm font-medium">Cobro</label>
+              <SelectFilter
+                name="cobro"
+                ariaLabel="Cobro"
+                defaultValue={saldoPendiente ? COBRO_PENDIENTE : ""}
+                allLabel="Todos"
+                options={[{ value: COBRO_PENDIENTE, label: "Con saldo pendiente" }]}
+              />
+            </div>
+          )}
+          <div className="space-y-1 w-full sm:w-52">
+            <label className="text-sm font-medium">Personal</label>
+            <SelectFilter
+              name="horas"
+              ariaLabel="Personal"
+              defaultValue={horasPendientes ? HORAS_FALTA : ""}
+              allLabel="Todos"
+              options={[{ value: HORAS_FALTA, label: "Falta registro de horas" }]}
             />
           </div>
           {!onlyToday && (
@@ -230,6 +269,7 @@ export default async function EventosPage({ searchParams }: Props) {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge state={event.state} />
+                        <PaymentBadge status={paymentBadge(event)} />
                         {isStaffPending(event) && <StaffPendingBadge />}
                       </div>
                     </td>
@@ -276,6 +316,7 @@ export default async function EventosPage({ searchParams }: Props) {
                     <p className="mt-1 text-xs text-muted-foreground">{fmtDate(event.startAt)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <StatusBadge state={event.state} />
+                      <PaymentBadge status={paymentBadge(event)} />
                       {seesPrices && <span className="text-sm font-medium">{formatMoney(event.totalPrice)}</span>}
                       {isStaffPending(event) && <StaffPendingBadge />}
                     </div>

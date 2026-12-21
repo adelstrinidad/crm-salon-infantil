@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { resetDb, makeEvent, makeAccount, makeMovement } from "./setup/db";
+import { resetDb, makeEvent, makeAccount, makeMovement, makeStaff, prisma } from "./setup/db";
 import {
   createEvent,
   getEvent,
@@ -7,6 +7,8 @@ import {
   deleteEvent,
   EventNotCleanError,
   setEventState,
+  finalizeEvent,
+  getCobradoByEvent,
   rescheduleEvent,
   findBlockingOverlap,
   listEventsPage,
@@ -249,5 +251,107 @@ describe("listEventsInRange", () => {
 
     const rows = await listEventsInRange(new Date("2026-06-01"), new Date("2026-06-30"));
     expect(rows.map((r) => r.name)).toEqual(["Inside"]);
+  });
+});
+
+describe("finalizeEvent", () => {
+  it("closes a running event (EN_CURSO → CERRADO)", async () => {
+    const event = await makeEvent({ state: "EN_CURSO" });
+    await finalizeEvent(event.id);
+    expect((await getEvent(event.id))!.state).toBe("CERRADO");
+  });
+
+  it.each(["PRESUPUESTADO", "RESERVADO", "SENADO", "PAGADO", "CERRADO", "SUSPENDIDO"] as const)(
+    "refuses an event in %s and leaves it untouched",
+    async (state) => {
+      const event = await makeEvent({ state });
+      await expect(finalizeEvent(event.id)).rejects.toThrow("Solo un evento en curso puede finalizarse");
+      expect((await getEvent(event.id))!.state).toBe(state);
+    },
+  );
+});
+
+describe("getCobradoByEvent", () => {
+  it("sums live event cobros only (no consumos, no annulled, no egresos)", async () => {
+    const acc = await makeAccount();
+    const event = await makeEvent();
+    await makeMovement(acc.id, { eventId: event.id, type: "INGRESO", amount: 30000 });
+    await makeMovement(acc.id, { eventId: event.id, type: "INGRESO", amount: 20000 });
+    await makeMovement(acc.id, { eventId: event.id, type: "INGRESO", amount: 9999, kind: "consumo" });
+    await makeMovement(acc.id, { eventId: event.id, type: "INGRESO", amount: 7777, reversedAt: new Date() });
+    await makeMovement(acc.id, { eventId: event.id, type: "EGRESO", amount: 5555 });
+    const other = await makeEvent();
+
+    const cobrado = await getCobradoByEvent([event.id, other.id]);
+    expect(cobrado.get(event.id)).toBe(50000);
+    expect(cobrado.get(other.id)).toBeUndefined();
+  });
+});
+
+describe("listEventsFiltered — saldoPendiente", () => {
+  it("keeps only confirmed/running/closed events that still owe, with their cobrado", async () => {
+    const acc = await makeAccount();
+    const owes = await makeEvent({ name: "Debe", state: "CERRADO", totalPrice: 100000 });
+    await makeMovement(acc.id, { eventId: owes.id, type: "INGRESO", amount: 40000 });
+    const paid = await makeEvent({ name: "Pagado", state: "CERRADO", totalPrice: 100000 });
+    await makeMovement(acc.id, { eventId: paid.id, type: "INGRESO", amount: 100000 });
+    await makeEvent({ name: "Presupuesto", state: "PRESUPUESTADO", totalPrice: 100000 });
+    await makeEvent({ name: "Suspendido", state: "SUSPENDIDO", totalPrice: 100000 });
+    await makeEvent({ name: "Sin precio", state: "CERRADO", totalPrice: 0 });
+    await makeEvent({ name: "Reservado sin cobro", state: "RESERVADO", totalPrice: 50000 });
+
+    const { rows, total } = await listEventsFiltered({ saldoPendiente: true, skip: 0, take: 20 });
+    expect(total).toBe(2);
+    expect(rows.map((r) => r.name).sort()).toEqual(["Debe", "Reservado sin cobro"]);
+    expect(rows.find((r) => r.name === "Debe")!.cobrado).toBe(40000);
+  });
+
+  it("combines with the other filters", async () => {
+    await makeEvent({ name: "Fiesta Ana", state: "CERRADO", totalPrice: 100000 });
+    await makeEvent({ name: "Fiesta Beto", state: "CERRADO", totalPrice: 100000 });
+
+    const { rows } = await listEventsFiltered({ q: "Ana", saldoPendiente: true, skip: 0, take: 20 });
+    expect(rows.map((r) => r.name)).toEqual(["Fiesta Ana"]);
+  });
+});
+
+describe("listEventsFiltered — horasPendientes", () => {
+  const now = new Date("2026-06-10T12:00:00");
+
+  async function withStaff(
+    name: string,
+    state: "CERRADO" | "PAGADO" | "RESERVADO" | "PRESUPUESTADO",
+    startAt: Date,
+    actualMinutes: number | null,
+  ) {
+    const event = await makeEvent({ name, state, startAt });
+    const staff = await makeStaff();
+    await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, estMinutes: 300, actualMinutes } });
+    return event;
+  }
+
+  it("keeps started/past events with an employee missing real hours", async () => {
+    const past = new Date("2026-06-01T15:00:00");
+    const future = new Date("2026-07-01T15:00:00");
+    await withStaff("Cerrado sin horas", "CERRADO", future, null);
+    await withStaff("Pasado sin horas", "PAGADO", past, null);
+    await withStaff("Cerrado con horas", "CERRADO", past, 300);
+    await withStaff("Reserva futura", "RESERVADO", future, null);
+    await withStaff("Presupuesto pasado", "PRESUPUESTADO", past, null);
+    await makeEvent({ name: "Sin personal", state: "CERRADO", startAt: past });
+
+    const { rows, total } = await listEventsFiltered({ horasPendientes: true, now, skip: 0, take: 20 });
+    expect(total).toBe(2);
+    expect(rows.map((r) => r.name).sort()).toEqual(["Cerrado sin horas", "Pasado sin horas"]);
+  });
+
+  it("combines with the saldo filter", async () => {
+    const past = new Date("2026-06-01T15:00:00");
+    const owes = await withStaff("Debe y sin horas", "CERRADO", past, null);
+    await prisma.event.update({ where: { id: owes.id }, data: { totalPrice: 100000 } });
+    await withStaff("Sin horas sin precio", "CERRADO", past, null);
+
+    const { rows } = await listEventsFiltered({ horasPendientes: true, saldoPendiente: true, now, skip: 0, take: 20 });
+    expect(rows.map((r) => r.name)).toEqual(["Debe y sin horas"]);
   });
 });
