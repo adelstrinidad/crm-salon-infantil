@@ -63,7 +63,7 @@ export function AddClientModal({ open, onClose, onCreated, createClient }: Props
           <DialogTitle>Agregar cliente</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
+        <form noValidate onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="ac-name">Nombre completo *</Label>

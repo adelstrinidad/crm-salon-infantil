@@ -20,6 +20,8 @@ deleted. Settlement posts an EGRESO movement.
 | 5 | Multi-line purchase totals correctly | `@regression` | ☐ todo |
 | 6 | Filter compras by estado (pendiente/pagada) | `@regression` | ☐ todo |
 | 7 | Create proveedor + insumo inline from the purchase form ("Nuevo proveedor"/"Nuevo insumo"), both get selected; recorded purchase sets the new insumo's stock to exactly the qty bought (starts at 0) | `@e2e` | ✅ automated |
+| 8 | "Ya está pagada" + cuenta → compra recorded Pagada in one step, no "Pagar" left in Pago a proveedores | `@e2e` | ✅ automated |
+| 9 | "Ya está pagada" without a cuenta → stays on the form, "Elegí la cuenta del pago" under the field | `@regression` | ✅ automated |
 
 **Out of scope (later phase):** stock-movement audit / consumption entries,
 low-stock dashboard. API-level validation (no REST API — server actions only).

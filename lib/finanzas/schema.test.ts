@@ -86,3 +86,26 @@ describe("MOVEMENT_SIGN", () => {
     expect(MOVEMENT_SIGN.TRANSFERENCIA).toBe(-1);
   });
 });
+
+describe("movementFormInputSchema (amount)", () => {
+  const amountError = (type: MovementType, amount: string) => {
+    const r = movementFormInputSchema.safeParse({ ...validInput, type, amount });
+    if (r.success) return null;
+    const issue = r.error.issues.find((i) => i.path[0] === "amount");
+    return issue?.message ?? null;
+  };
+
+  it("requires a positive amount for money-moving types", () => {
+    expect(amountError(MovementType.EGRESO, "")).toBe("Monto requerido");
+    expect(amountError(MovementType.EGRESO, "0")).toBe("Debe ser mayor a 0");
+    expect(amountError(MovementType.INGRESO, "-10")).toBe("No puede ser negativo");
+    expect(amountError(MovementType.TRANSFERENCIA, "1.234")).toBe("Monto inválido (hasta 2 decimales)");
+    expect(amountError(MovementType.RETIRO, "250.5")).toBeNull();
+  });
+
+  it("lets an ARQUEO be negative but not zero", () => {
+    expect(amountError(MovementType.ARQUEO, "-150")).toBeNull();
+    expect(amountError(MovementType.ARQUEO, "0")).toBe("No puede ser 0");
+    expect(amountError(MovementType.ARQUEO, "")).toBe("Monto requerido");
+  });
+});

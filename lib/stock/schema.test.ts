@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stockAdjustSchema } from "./schema";
+import { stockAdjustInputSchema, stockAdjustSchema } from "./schema";
 
 describe("stockAdjustSchema (transform)", () => {
   it("maps a consumo op to a negative delta", () => {
@@ -27,5 +27,16 @@ describe("stockAdjustSchema (transform)", () => {
 
   it("rejects an unknown op", () => {
     expect(stockAdjustSchema.safeParse({ insumoId: "i1", op: "robo", qty: "1" }).success).toBe(false);
+  });
+});
+
+describe("stockAdjustInputSchema (form, client side)", () => {
+  it("flags a non-positive or non-integer qty on the qty field", () => {
+    for (const qty of ["0", "-2", "1.5", "abc"]) {
+      const r = stockAdjustInputSchema.safeParse({ insumoId: "i1", op: "consumo", qty });
+      expect(r.success).toBe(false);
+      expect(r.error?.issues[0].path).toEqual(["qty"]);
+      expect(r.error?.issues[0].message).toBe("Cantidad inválida");
+    }
   });
 });

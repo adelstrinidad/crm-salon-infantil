@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parsePesosToCents } from "@/lib/money";
+import { isSignedPesos, MONEY_MESSAGES, pesosString } from "@/lib/validations/money";
 
 export const MovementType = {
   INGRESO: "INGRESO",
@@ -52,15 +53,35 @@ export const accountFormInputSchema = z.object({
 });
 export type AccountFormInput = z.infer<typeof accountFormInputSchema>;
 
-export const movementFormInputSchema = z.object({
-  accountId: z.string().min(1, "La cuenta es requerida"),
-  toAccountId: z.string().optional(),
-  type: z.nativeEnum(MovementType),
-  amount: z.string(),
-  description: z.string().optional(),
-  date: z.string().min(1, "La fecha es requerida"),
-  eventId: z.string().optional(),
-});
+// Amount rules depend on the type: an ARQUEO corrects a cash count, so it may
+// be negative (a shortfall) but never zero; every other type moves money in
+// the direction its MOVEMENT_SIGN says, so the typed amount must be > 0.
+export const movementFormInputSchema = z
+  .object({
+    accountId: z.string().min(1, "La cuenta es requerida"),
+    toAccountId: z.string().optional(),
+    type: z.nativeEnum(MovementType),
+    amount: z.string(),
+    description: z.string().optional(),
+    date: z.string().min(1, "La fecha es requerida"),
+    eventId: z.string().optional(),
+  })
+  .superRefine((d, ctx) => {
+    const issue = movementAmountIssue(d.type, d.amount);
+    if (issue) ctx.addIssue({ code: "custom", message: issue, path: ["amount"] });
+  });
+
+function movementAmountIssue(type: MovementType, amount: string): string | null {
+  if (type !== MovementType.ARQUEO) {
+    const r = pesosString({ positive: true }).safeParse(amount);
+    return r.success ? null : r.error.issues[0].message;
+  }
+  const v = amount.trim();
+  if (v === "") return MONEY_MESSAGES.required;
+  if (!isSignedPesos(v)) return MONEY_MESSAGES.invalid;
+  if (Number.parseFloat(v) === 0) return "No puede ser 0";
+  return null;
+}
 export type MovementFormInput = z.infer<typeof movementFormInputSchema>;
 
 export const movementSchema = movementFormInputSchema.transform((d) => ({

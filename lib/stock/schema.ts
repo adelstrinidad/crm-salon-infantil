@@ -7,17 +7,16 @@ import { STOCK_ADJUST_OP_KEYS, resolveAdjust } from "./kinds";
 export const stockAdjustInputSchema = z.object({
   insumoId: z.string().min(1),
   op: z.enum(STOCK_ADJUST_OP_KEYS),
-  qty: z.string().min(1, "Cantidad requerida"),
+  qty: z
+    .string()
+    .min(1, "Cantidad requerida")
+    .refine((v) => /^\d+$/.test(v.trim()) && Number.parseInt(v, 10) > 0, "Cantidad inválida"),
   reason: z.string().optional(),
 });
 export type StockAdjustInput = z.infer<typeof stockAdjustInputSchema>;
 
-export const stockAdjustSchema = stockAdjustInputSchema.transform((d, ctx) => {
+export const stockAdjustSchema = stockAdjustInputSchema.transform((d) => {
   const qty = Number.parseInt(d.qty, 10);
-  if (!Number.isInteger(qty) || qty <= 0) {
-    ctx.addIssue({ code: "custom", message: "Cantidad inválida", path: ["qty"] });
-    return z.NEVER;
-  }
   const { kind, delta } = resolveAdjust(d.op, qty);
   // Conditional spread keeps `reason` an optional key (`reason?: string`) so
   // callers may omit it entirely instead of passing `reason: undefined`.

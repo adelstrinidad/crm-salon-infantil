@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parsePesosToCents } from "@/lib/money";
+import { pesosString } from "@/lib/validations/money";
 import { isHalfHourMinutes } from "./hours";
 
 // ── Staff CRUD form ──────────────────────────────────────────────────────────
@@ -8,7 +9,7 @@ import { isHalfHourMinutes } from "./hours";
 export const staffFormInputSchema = z.object({
   name: z.string().min(1, "El nombre es requerido"),
   role: z.string().optional(),
-  hourlyRate: z.string(),
+  hourlyRate: pesosString(),
   active: z.boolean().optional(),
 });
 

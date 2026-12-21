@@ -79,3 +79,26 @@ describe("compraFormInputSchema (line fields)", () => {
     expect(issuesFor({ insumoId: "i1", qty: "3", unitCost: "0.5" })).toEqual([]);
   });
 });
+
+describe("compra 'Ya está pagada'", () => {
+  const base = {
+    proveedorId: "p1",
+    date: "2026-06-10",
+    lines: [{ insumoId: "i1", qty: "2", unitCost: "100" }],
+  };
+
+  it("requires the account when checked, on the paidAccountId field", () => {
+    const r = compraFormInputSchema.safeParse({ ...base, alreadyPaid: true, paidAccountId: "" });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0].path).toEqual(["paidAccountId"]);
+    expect(r.error?.issues[0].message).toBe("Elegí la cuenta del pago");
+  });
+
+  it("passes the account through only when checked", () => {
+    const paid = compraSchema.parse({ ...base, alreadyPaid: true, paidAccountId: "acc1" });
+    expect(paid.paidFromAccountId).toBe("acc1");
+
+    const pending = compraSchema.parse({ ...base, alreadyPaid: false, paidAccountId: "acc1" });
+    expect(pending).not.toHaveProperty("paidFromAccountId");
+  });
+});

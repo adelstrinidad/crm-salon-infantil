@@ -43,7 +43,7 @@ export function ProveedorForm({ onSubmit, defaultValues, submitLabel, cancelHref
   });
 
   return (
-    <form onSubmit={submit} className="space-y-6 max-w-md">
+    <form noValidate onSubmit={submit} className="space-y-6 max-w-md">
       <div className="space-y-1">
         <Label htmlFor="name">Nombre *</Label>
         <Input id="name" {...register("name")} placeholder="Ej: Catering El Rancho" />

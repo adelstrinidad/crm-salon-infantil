@@ -16,9 +16,20 @@ export async function createCompraAction(data: CompraFormInput): Promise<ActionR
   await requirePermission("compra.gestionar");
   const parsed = compraSchema.safeParse(data);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  await createCompra(parsed.data);
+  // "Ya está pagada" also posts the payment, so it needs the pay permission.
+  if (parsed.data.paidFromAccountId) await requirePermission("pago.compra");
+  try {
+    await createCompra(parsed.data);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudo registrar la compra" };
+  }
   revalidatePath("/compras");
   revalidatePath("/insumos"); // stock changed
+  if (parsed.data.paidFromAccountId) {
+    revalidatePath("/pagos/proveedores");
+    revalidatePath("/finanzas");
+    revalidatePath("/finanzas/movimientos");
+  }
   return { ok: true };
 }
 
