@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { registrarCobro } from "@/lib/events/eventService";
+import { registrarCobro, finalizeEvent } from "@/lib/events/eventService";
 import { cobroSchema, type CobroInput } from "@/lib/events/schema";
 import { requirePermission } from "@/lib/auth/session";
 import { requireApprovedPermission } from "@/lib/auth/requireApproval";
@@ -57,5 +57,19 @@ export async function anularCobroAction(
   revalidatePath("/eventos");
   revalidatePath("/finanzas");
   revalidatePath("/finanzas/movimientos");
+  return { ok: true };
+}
+
+// "Finalizar evento": the running event is over (EN_CURSO → CERRADO).
+export async function finalizarEventoAction(eventId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requirePermission("evento.finalizar");
+  try {
+    await finalizeEvent(eventId);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudo finalizar el evento" };
+  }
+  revalidatePath(`/eventos/${eventId}`);
+  revalidatePath("/eventos");
+  revalidatePath("/calendario");
   return { ok: true };
 }

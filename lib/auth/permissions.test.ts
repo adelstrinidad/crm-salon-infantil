@@ -36,6 +36,11 @@ describe("canRole", () => {
     expect(canRole("SUPERVISOR", "evento.crear")).toBe(false);
     expect(canRole("SUPERVISOR", "consumo.iniciar")).toBe(true);
     expect(canRole("SUPERVISOR", "evento.costoPrestador")).toBe(false);
+    // Day-of-event operator: logs real hours and finalizes the event.
+    expect(canRole("SUPERVISOR", "evento.horasReales")).toBe(true);
+    expect(canRole("SUPERVISOR", "evento.finalizar")).toBe(true);
+    expect(canRole("PERSONAL", "evento.finalizar")).toBe(false);
+    expect(canRole("PERSONAL", "evento.horasReales")).toBe(false);
     expect(canRole("SUPERVISOR", "pago.anular")).toBe(false);
   });
 });

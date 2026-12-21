@@ -87,6 +87,20 @@ describe("event staff assignment + financials", () => {
     expect(full.staff.some((l) => l.actualMinutes == null)).toBe(false);
   });
 
+  it("refuses to change the hours of a paid line (its cost is settled)", async () => {
+    const event = await makeEvent();
+    const ana = await makeStaff();
+    await addStaffToEvent(event.id, ana.id, 300);
+    await setStaffActualMinutes(event.id, ana.id, 300);
+    await setStaffPaid(event.id, ana.id, true);
+
+    await expect(setStaffActualMinutes(event.id, ana.id, 360)).rejects.toThrow(
+      "Las horas de un pago ya registrado no se pueden cambiar",
+    );
+    const full = await getEventWithAll(event.id);
+    expect(full.staff[0].actualMinutes).toBe(300);
+  });
+
   // Staff assignment is independent of the event state: you must be able to add
   // staff and log/adjust their real hours even after the event is fully paid or
   // closed (the hours are a venue cost, never billed to the client). These tests

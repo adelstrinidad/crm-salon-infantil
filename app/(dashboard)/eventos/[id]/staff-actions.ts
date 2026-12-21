@@ -47,7 +47,11 @@ export async function setStaffActualAction(
   await requirePermission("evento.horasReales");
   const parsed = assignmentMinutesSchema.safeParse(actualMinutes);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  await setStaffActualMinutes(eventId, staffId, parsed.data);
+  try {
+    await setStaffActualMinutes(eventId, staffId, parsed.data);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "No se pudieron guardar las horas" };
+  }
   revalidateEvent(eventId);
   return { ok: true };
 }

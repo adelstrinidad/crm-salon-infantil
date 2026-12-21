@@ -331,6 +331,56 @@ export class EventoDetailPage {
   }
 
   /**
+   * The collection badge next to the state of a running/closed event
+   * ("Pagado" or "Saldo $X").
+   * @param {string} text - Badge text.
+   * @returns {Locator}
+   */
+  paymentBadge(text: string): Locator {
+    return this.page.getByText(text, { exact: true }).first();
+  }
+
+  get finalizarEventoButton(): Locator {
+    return this.page.getByRole("button", { name: "Finalizar evento" });
+  }
+  get finalizarDialog(): Locator {
+    return this.page.getByRole("alertdialog", { name: "¿Finalizar el evento?" });
+  }
+
+  /**
+   * Finalize the running event (En curso → Cerrado) through the confirm dialog.
+   * @returns {Promise<void>}
+   */
+  async finalizarEvento(): Promise<void> {
+    await this.finalizarEventoButton.click();
+    await this.finalizarDialog.getByRole("button", { name: "Sí, finalizar" }).click();
+    await this.finalizarDialog.waitFor({ state: "hidden" });
+  }
+
+  /**
+   * "Registrar"/"Editar" hours button on a staff row of the Personal table.
+   * @param {string} name - Staff member name.
+   * @returns {Locator}
+   */
+  registrarHorasButton(name: string): Locator {
+    return this.page.getByRole("button", { name: new RegExp(`^(Registrar|Editar) horas de ${name}$`) });
+  }
+
+  /**
+   * Log the real hours of a staff member from the event detail page.
+   * @param {string} name - Staff member name.
+   * @param {string} hours - Whole hours worked.
+   * @returns {Promise<void>}
+   */
+  async registrarHoras(name: string, hours: string): Promise<void> {
+    await this.registrarHorasButton(name).click();
+    const editor = this.page.getByRole("group", { name: `Horas reales de ${name}` });
+    await editor.getByLabel("Horas").fill(hours);
+    await editor.getByRole("button", { name: "Guardar" }).click();
+    await editor.waitFor({ state: "hidden" });
+  }
+
+  /**
    * Close the consumption bill from the detail page through the themed
    * ConfirmDialog.
    * @returns {Promise<void>}

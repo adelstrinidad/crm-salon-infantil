@@ -17,6 +17,11 @@ import { RegistrarPagoConsumosPanel } from "./RegistrarPagoConsumosPanel";
 import { CobrarInvitadoPanel } from "./CobrarInvitadoPanel";
 import { IniciarEventoButton, CerrarConsumosButton } from "./ConsumosLifecycleButtons";
 import { CancelEventButton } from "./CancelEventButton";
+import { FinalizarEventoButton } from "./FinalizarEventoButton";
+import { StaffHoursCell } from "./StaffHoursCell";
+import { canFinalize, finalizePendingItems, FINALIZED_STATE } from "@/lib/events/finalize";
+import { paymentBadgeFor } from "@/lib/events/paymentStatus";
+import { PaymentBadge } from "@/components/eventos/PaymentBadge";
 import { requireSession } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
 import { canSeeEvent, eventScopeFor } from "@/lib/events/visibility";
@@ -106,10 +111,28 @@ export default async function EventoDetailPage({ params }: Props) {
 
   // "Falta registro de empleados": any assigned staff without real hours logged.
   const staffPending = event.staff.some((l) => l.actualMinutes == null);
+  const canLogHours = canRole(user.role, "evento.horasReales");
 
   // Event cobros settle the price; consumo payments are income outside it.
   const income = summarizeEventIncome(movements, event.totalPrice);
   const { cobrado, saldo } = income;
+  // Running/closed: the state no longer says whether it was paid.
+  const paymentBadge = seesPrices ? paymentBadgeFor(event.state, event.totalPrice, cobrado) : null;
+
+  // "Finalizar evento" (EN_CURSO → CERRADO). Pending items are listed, not
+  // blocking. A role that loses sight of closed events (the supervisor) is told
+  // that only the owner can finish them afterwards.
+  const showFinalizar = canFinalize(event.state) && canRole(user.role, "evento.finalizar");
+  const finalizePending = finalizePendingItems({
+    staffWithoutHours: event.staff.filter((l) => l.actualMinutes == null).length,
+    consumosOpen,
+    saldo: seesPrices ? saldo : null,
+    formatMoney,
+  });
+  const seesAfterClose = canSeeEvent(eventScopeFor(user.role), { ...event, state: FINALIZED_STATE }, new Date());
+  const finalizeAfterNote = seesAfterClose
+    ? "Se puede completar después desde esta ficha."
+    : "Después de finalizar, solo el administrador va a poder completarlo.";
 
   // Flattened, serializable rows for the "Ver detalle" movements modal.
   const movimientoRows = movements.map((m, i) => ({
@@ -152,6 +175,7 @@ export default async function EventoDetailPage({ params }: Props) {
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge state={event.state} />
+            <PaymentBadge status={paymentBadge} />
             {staffPending && (
               <span className="inline-flex items-center rounded-full border bg-amber-100/70 text-amber-900 border-amber-200 px-2.5 py-0.5 text-xs font-medium">
                 Falta registro de empleados
@@ -179,6 +203,14 @@ export default async function EventoDetailPage({ params }: Props) {
           )}
           {canCobrar && <RegistrarCobroPanel eventId={id} saldo={saldo} accounts={accounts} />}
           {canStart && canRole(user.role, "consumo.iniciar") && <IniciarEventoButton eventId={id} />}
+          {showFinalizar && (
+            <FinalizarEventoButton
+              eventId={id}
+              pendingItems={finalizePending}
+              afterNote={finalizeAfterNote}
+              redirectTo={seesAfterClose ? undefined : "/eventos"}
+            />
+          )}
           {canCancel && <CancelEventButton eventId={id} />}
         </div>
       </div>
@@ -483,11 +515,14 @@ export default async function EventoDetailPage({ params }: Props) {
                         {l.estMinutes != null ? `${formatHHMM(l.estMinutes)} hs` : "—"}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        {l.actualMinutes != null ? (
-                          `${formatHHMM(l.actualMinutes)} hs`
-                        ) : (
-                          <span className="text-amber-700">Sin registrar</span>
-                        )}
+                        <StaffHoursCell
+                          eventId={id}
+                          staffId={l.staffId}
+                          staffName={l.staff.name}
+                          estMinutes={l.estMinutes}
+                          actualMinutes={l.actualMinutes}
+                          editable={canLogHours && !l.paid}
+                        />
                       </td>
                       {seesCosts && (
                       <td className="px-3 py-2 text-right font-medium">

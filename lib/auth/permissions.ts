@@ -31,8 +31,11 @@ export const PERMISSIONS = {
   // add/remove of services, providers, staff and bonificados on an event
   "evento.lineas": { roles: ADMIN_ONLY, approval: false },
   "evento.costoPrestador": { roles: ADMIN_ONLY, approval: false },
-  // Real hours feed the staff cost — the zona contable.
-  "evento.horasReales": { roles: ADMIN_ONLY, approval: false },
+  // The supervisor runs the event on the day, so they log the real hours worked
+  // and finalize it (EN_CURSO → CERRADO). Hours feed the staff cost, but the
+  // supervisor only enters hours — costs stay hidden from them (ver.costos).
+  "evento.horasReales": { roles: MANAGERS, approval: false },
+  "evento.finalizar": { roles: MANAGERS, approval: false },
 
   // Consumos — the floor staff captures and charges guests, but voiding a
   // captured line still needs a manager's code.

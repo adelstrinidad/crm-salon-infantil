@@ -31,7 +31,11 @@ import {
   PartyPopper,
   Play,
   type LucideIcon,
+  CircleDollarSign,
+  ClockAlert,
 } from "lucide-react";
+
+const HOURS_PENDING_LABEL = "Falta registro de horas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Calendar as MiniCalendar } from "@/components/ui/calendar";
@@ -131,6 +135,10 @@ type RawEvent = {
   endMs: number;
   state: string;
   eventType: string;
+  // "Saldo $X" when a running/closed event still owes (else undefined).
+  saldoLabel?: string;
+  // Started/past event with an employee missing real hours.
+  hoursPending?: boolean;
 };
 
 type CalendarEvent = {
@@ -140,6 +148,8 @@ type CalendarEvent = {
   end: Date;
   state: string;
   eventType: string;
+  saldoLabel?: string;
+  hoursPending?: boolean;
   isHoliday?: boolean;
   allDay?: boolean;
 };
@@ -224,6 +234,8 @@ export function CalendarClient({
           end: new Date(o?.endMs ?? e.endMs),
           state: e.state,
           eventType: e.eventType,
+          saldoLabel: e.saldoLabel,
+          hoursPending: e.hoursPending,
         };
       });
     // Argentine holidays rendered as all-day markers (not draggable/clickable).
@@ -411,6 +423,16 @@ export function CalendarClient({
           {StateIcon && (
             <StateIcon className="size-3 shrink-0" aria-label={statusBadgeLabel(event.state)} />
           )}
+          {event.saldoLabel && (
+            <CircleDollarSign className="size-3 shrink-0 text-amber-700" aria-label={event.saldoLabel}>
+              <title>{event.saldoLabel}</title>
+            </CircleDollarSign>
+          )}
+          {event.hoursPending && (
+            <ClockAlert className="size-3 shrink-0 text-amber-700" aria-label={HOURS_PENDING_LABEL}>
+              <title>{HOURS_PENDING_LABEL}</title>
+            </ClockAlert>
+          )}
           {conflict && (
             <TriangleAlert
               className="size-3 shrink-0 text-red-600"
@@ -548,6 +570,17 @@ export function CalendarClient({
             title="Feriado nacional (Argentina)"
           >
             <PartyPopper className="size-3" /> Feriado
+          </span>
+        )}
+        {/* Key for the chip markers, shown only when some event carries them. */}
+        {events.some((e) => e.saldoLabel) && (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <CircleDollarSign className="size-3 text-amber-700" aria-hidden /> Saldo pendiente
+          </span>
+        )}
+        {events.some((e) => e.hoursPending) && (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <ClockAlert className="size-3 text-amber-700" aria-hidden /> {HOURS_PENDING_LABEL}
           </span>
         )}
       </div>
