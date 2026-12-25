@@ -14,7 +14,7 @@ Zero `any` types allowed. API response and request contracts are represented by
 Zod strict schemas. Factories validate generated payloads against request
 schemas. TypeScript strict mode is on.
 
-The repo uses `zod/v4` — always import from `zod/v4`, never from `zod`.
+The repo uses Zod 4. `zod` and `zod/v4` both resolve to it; match the file you are editing.
 
 This skill owns schema and type mechanics. API status coverage belongs to
 `api-testing`, factory placement belongs to `data-strategy`, and spec structure
@@ -122,9 +122,6 @@ export const generateProduct = (
 ## Anti-Patterns (NEVER)
 
 ```typescript
-// ❌ Wrong zod import
-import { z } from 'zod';
-
 // ❌ Loose schema
 const schema = z.object({ id: z.number() });  // use z.strictObject()
 

@@ -54,7 +54,7 @@ because the test can be skipped with a FIXME.
 | Wrong flow / unexpected page state | UI Mode — interactive replay | `npx playwright test <file> --ui` |
 | CI failure with no local repro | Trace Viewer — post-mortem | `npx playwright show-trace trace.zip` |
 | Headless agent debugging (no GUI) | CLI debug mode | `npx playwright test <file> --debug=cli` |
-| Read the HTML report offline | Report viewer | `npm run report` |
+| Read the HTML report offline | Report viewer | `npx playwright test <file> --reporter=html`, then `npx playwright show-report` |
 | Understand what requests fired | Network panel in UI Mode | `--ui` then Network tab |
 
 ### UI Mode (interactive replay)
@@ -100,7 +100,7 @@ Use for: agent-driven debugging without a GUI. Step through actions via
 | `strict mode violation: resolved to X elements` | Selector too broad | Scope with `.filter({ hasText: '...' })` or parent container |
 | `expect received false` | Using `.isVisible()` instead of `expect().toBeVisible()` | Replace with web-first assertion |
 | `Zod parse error / unrecognized_keys` | API response has fields not in schema | Add missing fields to schema, or `test.skip` + `// FIXME` if API drift |
-| `net::ERR_CONNECTION_REFUSED` | App not running / wrong `APP_URL` | Check `env/.env.dev`, confirm app is running |
+| `net::ERR_CONNECTION_REFUSED` | The suite's own server on :3100 didn't start | Read the `webServer` output; check the port is free |
 | Test timeout exceeded | Hard wait or missing assertion | Replace `waitForTimeout` with `expect().toBeVisible()` |
 | `Cannot read properties of undefined` | Schema parse failed or `any` type | Fix schema, remove `any` |
 
@@ -113,8 +113,6 @@ Configured in `playwright.config.ts`:
 ```typescript
 use: {
   trace: 'on-first-retry',        // trace captured on first retry
-  screenshot: 'only-on-failure',  // screenshot on failure
-  video: 'retain-on-failure',     // video retained on failure
 }
 ```
 
@@ -163,10 +161,8 @@ await expect(async () => {
 2. Open trace: `npx playwright show-trace trace.zip`
 3. Compare: what did the page look like at failure vs local run?
 4. Common CI-only causes:
-   - Different worker count (`workers: 1` on CI vs unlimited locally)
-   - Missing env vars — check `env/.env.example` vs CI secrets
+   - Missing env vars — compare `.env.e2e.example` with the CI secrets
    - Auth token expiry between setup and test run
-   - Shared state mutation in parallel workers
 
 ```bash
 # Reproduce CI conditions locally

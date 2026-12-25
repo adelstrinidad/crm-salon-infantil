@@ -64,7 +64,7 @@ Use the snapshot to identify:
 - labels for `getByLabel()`
 - placeholders only when labels are unavailable
 - unique visible text only when role/label/placeholder cannot express the target
-- `data-test` ids only when user-facing locators are unavailable
+- `data-testid` ids only when user-facing locators are unavailable
 
 ### Phase 4: Continue Exploration As Needed
 

@@ -1,4 +1,4 @@
-# Claude Code Configuration - {PROJECT}
+# Claude Code Configuration - crm-salon-infantil
 
 <!-- Import shared project guidance -->
 @../.ai/0_core_memory/coding-standards.md
@@ -14,16 +14,15 @@
 
 | Variable | Value | Description |
 |----------|-------|-------------|
-| `{PROJECT_ROOT}` | *(set to your project root)* | Source code repository root (where Claude is launched) |
 | `{ANALYSIS_ROOT}` | *(per invocation)* | Analysis output location — provided as /ai1st-arch-legacy-analysis-lite or /ai1st-arch-legacy-to-modern-design-lite skill argument |
 
 **Important locations:**
 - Project overview: `.ai_project_memory/general-overview.md` - Project context and identity
 - System architecture: `.ai_project_memory/architecture.md` - Integration points, data architecture, security
-- Core standards: `.ai/0_core_memory/` - Coding standards, security rules
+- Core standards: `.ai/0_core_memory/` - Coding standards
 - Template definitions: `.ai/2_templates/` - Templates for files to be used by AI
 - Project memory: `.ai_project_memory/` - Project specific context e.g. constitutions and tech stack information
-- Project constitutions: `.ai_project_memory/*-constitution.md` - Domain-specific rules (Backend, Frontend, Legacy Analysis)
+- Project constitutions: `.ai_project_memory/constitution-*.md` - Domain-specific rules (Backend, Frontend)
 - Legacy analysis output: `{ANALYSIS_ROOT}/` - Arc42 documentation (AS-IS/TO-BE)
   - `{ANALYSIS_ROOT}/work/` - Analysis artifacts
   - `{ANALYSIS_ROOT}/arch-as-is/` - Current system Arc42 docs
@@ -62,12 +61,6 @@ Agents in `.claude/agents/.ai/*.md`:
 - **SEQUENTIAL** (wait): Architecture→Dev→Verify→Docs
 - **DIRECT** (no agent): <50 lines, configs, quick fixes, <2min tasks
 
-### TodoWrite
-**Purpose**: Runtime orchestration tracking only (NOT planning)
-
-**Use**: Long orchestration >10min, coordinating agents, runtime breakdown when no plan exists
-**Skip**: Simple work, planning (markdown first)
-
 ### Code References
 When referencing code, use `file_path:line_number` format:
 ```
@@ -88,8 +81,6 @@ Example: "Address lookup in {SearchService}.cs:142"
 
 2. **`.ai/0_core_memory/`** - Core standards
    - `coding-standards.md` - Coding standards
-   - `security-rules.md` - Security rules
-   - `tech-stack.md` - Technology stack
 
 3. **`.ai_project_memory/`** - Project context and knowledge
    - `general-overview.md` - Project overview and identity

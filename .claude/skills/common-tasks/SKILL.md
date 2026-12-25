@@ -1,13 +1,9 @@
 ---
 name: common-tasks
 description: >
-  AI Prompt Templates for Playwright Scaffold. Contains prompt templates for
-  common development tasks — use them as starting points when asking AI to
-  generate code for this repository. Use when the task involves creating a
-  page object, adding a test, adding an API schema, creating a factory,
-  adding a fixture, or any other standard task. Delegates to specialized
-  skills for deep rules. Triggers on "how do I add X", "create a", "generate a",
-  "add a new", or any code generation request.
+  Prompt templates for the Playwright suite under e2e/. Use when creating or
+  extending a page object, spec, data factory, or fixture there. Not for
+  application code in app/, components/, or lib/.
 ---
 
 # AI Prompt Templates for Playwright Scaffold
@@ -123,14 +119,14 @@ Run by tag (useful when adding tests to an existing suite):
 npx playwright test --grep @smoke
 ```
 
-Run all non-destructive tests:
+Run the full e2e suite (`npm test` runs only the Vitest unit and integration tests):
 ```bash
-npm test
+npm run test:e2e
 ```
 
 **Failure protocol:**
 1. **Read the error** — Playwright error messages identify the failing locator, assertion, or timeout.
-2. **Investigate with the right tool** — Load the `debugging` skill for the failure-mode taxonomy and the right Playwright tool per failure (UI Mode for interactive replay, Trace Viewer for post-mortem, Inspector for breakpoint stepping, `npm run report` for the HTML report).
+2. **Investigate with the right tool** — Load the `debugging` skill for the failure-mode taxonomy and the right Playwright tool per failure (UI Mode for interactive replay, Trace Viewer for post-mortem, Inspector for breakpoint stepping, `npx playwright test <file> --reporter=html` for an HTML report).
 3. **Fix the root cause** — Update the page object locator, action method, or assertion. Do not suppress the failure (no `try/catch` on `expect`, no timeout bumps, no silent `.skip`).
 4. **Re-run** — Confirm the fix makes the test pass; for flake fixes, run 5x consecutively.
 5. **Do not finish** until all newly added tests pass consistently.

@@ -30,10 +30,9 @@ exploration commands, and `page-objects` owns where locators are stored.
 | 2 | `getByLabel()` | Form fields with associated `<label>` |
 | 3 | `getByPlaceholder()` | Inputs with placeholder text and no label |
 | 4 | `getByText()` | Unique visible text content |
-| 5 | `getByTestId()` | Elements with `data-test` (only when above fail) |
-| 6 (last) | CSS selector | Last resort only — document why |
+| 5 | `getByTestId()` | Elements with `data-testid` (only when above fail) |
 
-**NEVER use XPath. NEVER use CSS class selectors like `.MuiButton-root`.**
+**NEVER use XPath. NEVER use CSS selectors, such as `.MuiButton-root`.**
 
 ---
 
@@ -147,8 +146,8 @@ if (await page.locator('#msg').isVisible()) { ... }
 |---------|----------|
 | Locator matches multiple elements | Scope with `.filter({ hasText: '...' })` or parent container |
 | `getByRole` not finding element | Re-run `playwright-cli snapshot` and confirm the actual role/name |
-| Icon button has no accessible name | Ask dev to add `aria-label` — or use `getByTitle()` as fallback |
-| Element inside Shadow DOM | Use `page.locator('my-component').shadowRoot().locator(...)` |
+| Icon button has no accessible name | Add `aria-label` in the app component, then use `getByRole` |
+| Element inside Shadow DOM | Use the normal locators; they pierce open shadow roots |
 | Element loads after navigation | Use `await expect(locator).toBeVisible()` — it auto-waits |
 
 ---

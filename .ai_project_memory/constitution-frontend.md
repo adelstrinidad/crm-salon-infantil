@@ -2,7 +2,7 @@
 
 **Purpose**: Self-contained frontend guide — tech stack, commands, patterns, standards. Same Next.js app as the server-side (see [Backend Constitution](./constitution-backend.md)).
 
-> Greenfield, beginner-friendly. Start with the smallest set of tools; add libraries only when a real need appears.
+> Beginner-friendly. Start with the smallest set of tools; add libraries only when a real need appears.
 
 ---
 
@@ -92,7 +92,7 @@ lib/                         # Shared logic + types (see backend constitution)
 - **TypeScript strict mode** on; no `any` without a written reason.
 - **Feature-based folders**: group a feature's components together.
 - Keep components focused — split when one file mixes data fetching, layout, and complex logic.
-- ESLint + Prettier enforce formatting.
+- ESLint enforces code style; match the formatting of the surrounding file.
 
 ---
 

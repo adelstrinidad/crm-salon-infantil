@@ -113,8 +113,8 @@ export class SettingsPage {
 
 **Locator rules:**
 - Locators MUST be getters — never assigned in the constructor
-- Priority: `getByRole` → `getByLabel` → `getByPlaceholder` → `getByText` → `getByTestId` → CSS (last resort)
-- `testIdAttribute` in this repo is `data-test` (not `data-testid`)
+- Priority: `getByRole` → `getByLabel` → `getByPlaceholder` → `getByText` → `getByTestId`; no CSS or attribute selectors
+- `getByTestId` uses Playwright's default attribute, `data-testid`
 - NO JSDoc on locator getters — names are self-documenting
 - JSDoc with `@param` / `@returns` on action methods only
 
