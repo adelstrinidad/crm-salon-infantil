@@ -1,5 +1,6 @@
 ---
 name: api-testing
+disable-model-invocation: true
 description: >
   Teaches how to write Playwright API tests using the apiRequest fixture,
   Zod strict schemas, full status code matrix coverage, and the FIXME protocol

@@ -2,7 +2,7 @@
 
 **Purpose**: Self-contained guide for the server-side of the app — data access, Server Actions, Route Handlers, and patterns. The backend is **not** a separate service; it lives inside the single Next.js app.
 
-> Greenfield, beginner-friendly stack. Optimized for learning: minimal moving parts, type-safe end to end.
+> Beginner-friendly stack. Optimized for learning: minimal moving parts, type-safe end to end.
 
 ---
 
@@ -15,9 +15,9 @@
 | **Server logic** | Server Actions + Route Handlers | - | Mutations and endpoints, no standalone API |
 | **Validation** | Zod | 4.x | Validate inputs to actions/handlers |
 | **Data Access** | Prisma ORM | 7.x | Type-safe queries + migrations (generated client at `app/generated/prisma`) |
-| **Database (dev)** | SQLite | - | Zero-setup local file DB (`prisma/dev.db`) |
+| **Database (dev)** | SQLite | - | Zero-setup local file DB (`dev.db`, set by `DATABASE_URL`) |
 | **Database (later)** | PostgreSQL | - | Production target; swap Prisma `provider` only |
-| **Auth** | Auth.js (NextAuth) | - | Session/cookie login (add when needed) |
+| **Auth** | `jose` JWT session cookie | 6.x | `lib/auth` + `proxy.ts` |
 | **Testing** | Vitest | - | Unit tests for `lib/` domain logic |
 
 <!-- manual additions start -->
@@ -50,7 +50,7 @@ npx prisma generate
 npx prisma studio
 
 # Seed the database
-npx prisma db seed
+npm run db:seed
 
 # Run server-side unit tests
 npm run test
@@ -76,18 +76,17 @@ crm-salon-infantil/
 │   ├── clients/
 │   ├── services/                 # Service catalog (cost/price)
 │   ├── providers/                # Prestadores / staff
-│   ├── finance/                  # Accounts, balance
-│   ├── movements/                # Movements (Ingreso/Egreso/Transferencia/Arqueo/Inversión/Retiros)
+│   ├── finanzas/                 # Accounts, balance, movements
+│   ├── insumos/ compras/ stock/  # Inventory, purchases, stock ledger
 │   └── validations/              # Zod schemas (shared by actions/handlers)
 ├── prisma/
 │   ├── schema.prisma             # Models + datasource (sqlite in dev)
 │   ├── migrations/
-│   ├── seed.ts
-│   └── dev.db                    # SQLite file (gitignored)
+│   └── seed.ts
 └── tests/                        # Vitest tests for lib/
 ```
 
-Roadmap domains (add later): `invitations/`, `inventory/`, `furniture/`, `sales/`.
+Roadmap domains (add later): `invitations/`, `furniture/`, `sales/`.
 
 ---
 

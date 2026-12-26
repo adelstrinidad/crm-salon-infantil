@@ -2,7 +2,7 @@
 
 **Purpose**: Single source of truth for all skills installed in this AI-Kit — what each one does, how it's invoked, where it came from.
 **Last Updated**: 2026-05-11
-**Total Skills**: 35
+**Total Skills**: 31
 
 ---
 
@@ -13,7 +13,7 @@
 | `ai1st-kit-` | Setup & framework configuration | Manual (`disable-model-invocation: true`) |
 | `ai1st-po-` | Product Owner workflow (UI capture, spec, clarify) | Manual |
 | `ai1st-dev-` | Development workflow (plan, implement, verify) | Manual |
-| `ai1st-qa-` | Quality assurance & testing (E2E, test plans, UI verify) | Manual |
+| `ai1st-qa-` | Quality assurance & testing (test plans, UI verify) | Manual |
 | `ai1st-arch-` | Architecture & legacy analysis (AS-IS, TO-BE) | Manual |
 | `ai1st-ops-` | Operational utilities (knowledge sync) | Manual |
 | *(no prefix)* | Anthropic Tier 1 & community skills | Auto-triggered |
@@ -53,15 +53,11 @@ Migrated from the legacy `.claude/commands/` set. These encode the AI-Kit featur
 | `ai1st-dev-test` | Execute a specific test task from the test plan. |
 | `ai1st-dev-verify` | Perform rigorous code review of implementation against spec, plan, and constitution. |
 
-### QA — Testing & Verification (7)
+### QA — Testing & Verification (3)
 
 | Skill | Purpose |
 |-------|---------|
 | `ai1st-qa-test-plan-documentation` | Create formal test plan and test case documentation from feature specifications for customer/QA delivery. |
-| `ai1st-qa-e2e-web-test-plan` | Design structured test plans for web automation using Playwright Test Agents. |
-| `ai1st-qa-e2e-web-test-generate` | Implement test plans for web automation using Playwright test agents. |
-| `ai1st-qa-e2e-web-test-debug-and-fix` | Execute, debug and fix failing E2E tests using Playwright test agents. |
-| `ai1st-qa-e2e-web-test-sync` | Keep the test case specs updated with the latest changes in their implementation. |
 | `ai1st-qa-verify-ui` | Verify UI implementation against reference design using visual and structural analysis. |
 | `ai1st-qa-verify-project-compliance` | Project-wide constitutional compliance verification (versions, structure, dependencies, security). |
 

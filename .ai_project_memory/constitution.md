@@ -7,7 +7,7 @@
 **Purpose**: Universal development principles that apply to ALL developers regardless of stack (frontend, backend, full-stack).
 **Loaded by**: CLAUDE.md (always active)
 
-**Stack-Specific Rules** (loaded separately per role):
+**Stack-Specific Rules** (also always loaded):
 - [Frontend Constitution](./constitution-frontend.md) - FE tech stack, commands, patterns
 - [Backend Constitution](./constitution-backend.md) - BE tech stack, commands, patterns
 
@@ -16,9 +16,9 @@
 ## 1. Code Quality Standards
 
 ### 1.1 Code Organization
-- **Modular feature/domain structure**: Organize code by feature/domain (events, clients, accounting, inventory, staff, sales, reports). NestJS modules on the backend; feature folders on the frontend.
+- **Modular feature/domain structure**: Organize code by feature/domain (events, clients, accounting, inventory, staff, sales, reports). Domain logic lives in `lib/<domain>`, routes in `app/(dashboard)/<feature>`, UI in `components/<feature>`.
 - **Single Responsibility Principle**: Each module, component, or function has one clear purpose
-- **DRY (Don't Repeat Yourself)**: Extract reusable logic into shared libraries (`packages/`)
+- **DRY (Don't Repeat Yourself)**: Extract reusable logic into `lib/`
   - But prefer duplication over wrong abstraction
 - **Root directory discipline**: **MUST NOT** create files in project root unless specifically requested
   - Root reserved for: `CLAUDE.md`, `README.md`, standard configs
@@ -26,9 +26,9 @@
   - Documentation belongs in `docs/` or designated doc folders
 
 ### 1.2 Code Style
-- **Consistent formatting**: Follow existing conventions; enforce with ESLint + Prettier
+- **Consistent formatting**: Follow existing conventions; enforce with ESLint
 - **Naming conventions**:
-  - Files: `kebab-case` for general files; React components in `PascalCase.tsx`; NestJS files use dotted suffixes (`*.controller.ts`, `*.service.ts`, `*.module.ts`)
+  - Files: `camelCase.ts` in `lib/`; feature components in `PascalCase.tsx`; `components/ui/` primitives in `kebab-case.tsx`
   - Types/interfaces/classes/React components: `PascalCase`
   - Functions, methods, variables: `camelCase`; constants `UPPER_SNAKE_CASE`
   - Descriptive names: Avoid abbreviations except standard ones (ID, URL, API)
@@ -59,7 +59,6 @@
 ### 3.1 Tracking Requirements
 - **Tracking IDs**: Reference an issue/ticket ID in commits where one exists
 - **Git Configuration**: Configure appropriate user.email and user.name
-- **Work Logging**: Document tasks in `docs/ai/agent-work-files/`
 
 ### 3.2 Commit Messages
 - **Conventional Commits** format: `type: description`

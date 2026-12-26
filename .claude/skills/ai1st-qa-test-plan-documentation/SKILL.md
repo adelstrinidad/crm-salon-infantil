@@ -161,9 +161,17 @@ If `plan.md` or `contracts/` exist (Mode A):
 
 ## Phase 4: Generate Test Plan
 
-Create `{output}/test-plan.md` using the template at `.ai/2_templates/test-plan-template.md`.
+Write `{output}/test-plan.md` from the analyzed specification, with these sections:
 
-Read the template, fill in all placeholder values from the analyzed specification, and write the result to `{output}/test-plan.md`.
+1. **Scope**: features in and out of scope, source specification
+2. **Test inventory**
+   - 2.1 Requirements traceability: requirement ID → test case IDs
+   - 2.2 Test cases: ID, title, component, priority
+3. **E2E scenarios**: the primary user flows, step by step
+4. **Coverage**
+   - 4.1 Coverage summary by requirement type
+   - 4.2 Coverage gaps: open questions and untestable requirements
+5. **Test data and environment**: required data, roles, preconditions
 
 ### Test Plan Rules
 
@@ -183,7 +191,7 @@ For Priority 3-4 test cases: include them in the test plan inventory but do NOT 
 
 ### Test Case Document Structure
 
-For each test case, read the template at `.ai/2_templates/test-tc-template.md`, fill in all placeholder values, and write the result to `{output}/test-cases/TC-{PREFIX}-{NNN}.md`.
+Write each test case to `{output}/test-cases/TC-{PREFIX}-{NNN}.md` with: ID and title, version, priority, requirements covered, preconditions, test data (valid and invalid), a steps table (step, action, positive expected result, negative expected result), and related test cases.
 
 ### Test Case Rules
 
@@ -263,8 +271,7 @@ Files created:
 Next steps:
   - Review test plan with stakeholders
   - Resolve coverage gaps (open questions in spec)
-  - Run /ai1st-qa-e2e-web-test-plan to create Playwright automation plan
-  - Run /ai1st-qa-e2e-web-test-generate to implement as executable scripts
+  - Automate the E2E scenarios following e2e/CLAUDE.md
 ```
 
 ---

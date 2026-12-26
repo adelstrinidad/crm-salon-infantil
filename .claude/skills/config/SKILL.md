@@ -11,74 +11,22 @@ description: >
 ## Context
 
 Configuration changes affect every test. Prefer the existing project patterns
-in `playwright.config.ts`, `config/**`, and `env/**`. Always verify broadly
+in `playwright.config.ts` and `e2e/config/**`. Always verify broadly
 after config changes, and never change worker count without a clear reason.
 
 ---
 
 ## Key Configuration Areas
 
-### playwright.config.ts Patterns
+Read `playwright.config.ts` for current values. What to preserve:
 
-```typescript
-import { defineConfig, devices } from '@playwright/test';
+- `workers: 1` and `fullyParallel: false`: specs in a run share one database.
+- The suite starts its own server on :3100 against `e2e.db`, rebuilt every run by
+  `scripts/e2e-prepare-db.ts`; `dev.db` and :3000 are never touched.
+- Retries are 1 on CI and 0 locally, so flakiness stays visible.
 
-export default defineConfig({
-  testDir: './tests',
-  fullyParallel: true,
-  forbidOnly: !!process.env.CI,         // CI: no .only allowed
-  retries: process.env.CI ? 2 : 0,      // CI: retry flaky, local: no retry
-  workers: process.env.CI ? 1 : undefined, // CI: 1 worker (avoids race conditions)
-  reporter: 'html',
-
-  use: {
-    // baseURL: process.env.APP_URL,
-    trace: 'on-first-retry',            // capture trace on first retry only
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-  },
-
-  // Project dependencies — auth runs before tests
-  projects: [
-    {
-      name: 'setup',
-      testMatch: /.*\.setup\.ts/,
-    },
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-      dependencies: ['setup'],
-    },
-  ],
-});
-```
-
-### Environment Variables
-
-```bash
-# env/.env.example — commit examples, never real secrets
-APP_URL=
-API_URL=
-ACCESS_TOKEN=
-ADMIN_ACCESS_TOKEN=
-```
-
-```typescript
-// Access in tests/fixtures
-process.env.APP_URL      // always from env — never hardcoded
-process.env.API_URL
-```
-
-### Worker Scope Decision
-
-| Workers | When | Why |
-|---------|------|-----|
-| 1 (CI default) | CI environment | Prevents shared resource race conditions |
-| `undefined` (auto) | Local development | Uses all CPU cores for speed |
-| Fixed number | Specific resource limits | e.g. API rate limits |
-
-> Debbie's finding: running 10 workers with concurrent org creation caused 503 errors.
-> Solution: worker-scoped fixtures share orgs instead of creating one per test.
+Suite credentials come from `.env.e2e` (gitignored; template in `.env.e2e.example`)
+through `e2e/config/credentials.ts`.
 
 ---
 
@@ -86,7 +34,7 @@ process.env.API_URL
 
 ```typescript
 // ❌ Hardcoded URL in config
-baseURL: 'https://staging.myapp.com',    // use process.env.APP_URL
+baseURL: 'https://staging.myapp.com',    // derive it from E2E_PORT, as today
 
 // ❌ Retries on locally — hides flakiness
 retries: 2,   // should be 0 locally

@@ -47,7 +47,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 
    **Primary workflow** (if MCP servers available):
    - **Atlassian MCP**: Fetch related Jira tickets, Confluence BRDs
-     - Tool: `mcp__atlassian__search` with feature keywords
+     - Follow the organization's Atlassian data-access rules first (blacklist check)
+     - Tool: `mcp__atlassian__search`, only with a Jira project code the user gave
      - Fallback: Skip if MCP unavailable, proceed to manual research
    - **Context7 MCP**: Fetch library documentation for dependencies
      - Tool: `mcp__context7__resolve-library-id` then `get-library-docs`

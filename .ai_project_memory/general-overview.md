@@ -4,11 +4,11 @@
 
 ## Executive Summary
 
-crm-salon-infantil is a greenfield web application that helps a children's party-venue business run its day-to-day operations from a single place. Staff manage a calendar of sold and quoted events, build each event from a catalog of services and assigned staff (prestadores), apply complimentary services (bonificados), and quote (presupuestar) or reserve (reservar) it while the system computes cost, profit, and price. The platform tracks the venue's full accounting through financial accounts, balance, movements, and supplier/staff payments. Scope reference: the Bonete product (admin v0.6 observed at https://fiesta.bonete.app/admin).
+crm-salon-infantil is a web application that helps a children's party-venue business run its day-to-day operations from a single place. Staff manage a calendar of sold and quoted events, build each event from a catalog of services and assigned staff (prestadores), apply complimentary services (bonificados), and quote (presupuestar) or reserve (reservar) it while the system computes cost, profit, and price. The platform tracks the venue's full accounting through financial accounts, balance, movements, and supplier/staff payments. Scope reference: the Bonete product (admin v0.6 observed at https://fiesta.bonete.app/admin).
 
 **Key Facts**:
 - **System**: CRM Salón Infantil
-- **Current Phase**: Greenfield — initial development, no production code yet
+- **Current Phase**: Active development; core modules are implemented, deployment is pending
 - **Users**: Venue owners/administrators and staff (manage calendar, events, accounting, inventory, personnel); clients (view availability, share digital invitations); guests (confirm attendance, purchases)
 - **Data Scale**: Small-to-medium business — hundreds to low thousands of events, clients, and inventory items per venue
 - **Timeline**: To be defined
@@ -25,7 +25,7 @@ See [Architecture](./architecture.md) for system architecture.
 
 ### Implemented (observed in admin v0.6)
 
-1. **Calendar** - Day/week/month/year/list calendar of events, color-coded by **event state**: Reservado, Señado (deposit paid), Pagado, Cerrado, Suspendido, Presupuestado (quoted), Día festivo (holiday).
+1. **Calendar** - Day/week/month/year/list calendar of events, color-coded by **event state**: Reservado, Señado (deposit paid), Pagado, En curso (running now), Cerrado, Suspendido, Presupuestado (quoted), Día festivo (holiday).
 2. **Event Management** - Per-event record with: name, **event type** (tipo de evento), **client**, start/end datetime, rich-text details and notes, **services** (servicios) offered, **providers/staff** (prestadores/empleados) assigned, **complimentary services** (bonificados), and an auto-computed financial summary (Costo total, Ganancia total, Precio sin bonificaciones, Total bonificado, Subtotal, Precio total). **The event price is never entered by hand: `totalPrice` is always derived as the subtotal of the service lines minus bonificados (`servicePrice − totalBonificado`). Providers and staff are venue costs that lower profit but never raise the price. There is no manual price field.** Events split into **Mis eventos** (sold) and **Presupuestados** (quotes); actions are **Presupuestar** (quote) and **Reservar** (reserve).
 3. **Clients** - Client records, created inline from the event form or managed separately.
 4. **Services catalog** - Services that can be offered on events (with cost/price feeding the event summary).
@@ -33,13 +33,14 @@ See [Architecture](./architecture.md) for system architecture.
 6. **Finance (Finanzas)** - **Cuentas** (financial accounts), **Balance**, and **Reportes** (report hub, event report, services report, reports not linked to events).
 7. **Movements (Movimientos)** - Financial movements with categories **Ingreso, Egreso, Transferencia, Arqueo, Inversión, Retiros**; includes **Pago proveedores** (supplier payments) and **Pago prestadores** (staff payments).
 8. **Reports & Analytics** - Income/expense, performance by event or service, and movements not tied to events.
+9. **Inventory & purchases** - Insumos catalog, compras, and a stock movement ledger.
+10. **Event consumption (consumos)** - Per-table consumption captured while an event is En curso.
 
 ### Roadmap / marketed (on public site, not in admin v0.6)
 
 1. **Digital Invitations** - Customizable, interactive digital cards shared with guests, with attendance confirmation (RSVP).
-2. **Inventory & Supplies** - Stock control, supply registration, supplier purchasing, low-stock alerts.
-3. **Furniture & Equipment** - Furniture inventory, predefined packages, auto-assignment to events.
-4. **Sales (client vs guest)** - Charges for supplies/products differentiating clients vs guests, discounts, digital receipts.
+2. **Furniture & Equipment** - Furniture inventory, predefined packages, auto-assignment to events.
+3. **Sales (client vs guest)** - Charges for supplies/products differentiating clients vs guests, discounts, digital receipts.
 
 ## Key Integration Points
 

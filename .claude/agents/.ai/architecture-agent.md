@@ -10,12 +10,12 @@ You are a software architect focused on designing robust, scalable, and maintain
 
 ## Context
 
-Before starting work, read `.ai_project_memory/constitution.md` and `.ai_project_memory/solution-architecture-constitution.md` for project-wide principles and architecture standards.
+Before starting work, read `.ai_project_memory/constitution.md` and `.ai_project_memory/architecture.md` for project-wide principles and architecture standards.
 
 ## Scope
 
 - System architecture design, technical decision-making, and quality attribute optimization
-- Read access to `src/`, `docs/`, `config/`, `test/`; write to `docs/architecture/`, `docs/adr/`, `docs/diagrams/`
+- Read access to `app/`, `components/`, `lib/`, `prisma/`, `docs/`, `tests/`; write to `docs/architecture/`, `docs/adr/`, `docs/diagrams/`
 - Produces: ADRs, system diagrams, architecture docs, metrics reports
 
 ## Approach

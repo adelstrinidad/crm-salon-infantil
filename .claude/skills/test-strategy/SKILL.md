@@ -2,7 +2,7 @@
 name: test-strategy
 description: >
   Defines the QA automation strategy for this Playwright scaffold: test pyramid
-  decisions, risk-based coverage, when to choose API vs UI vs E2E tests,
+  decisions, risk-based coverage, when to choose unit, integration, UI or E2E tests,
   smoke/sanity/regression scope, destructive-test policy, and release-readiness
   planning. Use when planning coverage, reviewing suite balance, deciding where
   a scenario belongs, or creating a test plan before implementation.
@@ -13,9 +13,8 @@ description: >
 ## Context
 
 This skill answers "what should we test, at which layer, and why?" It does not
-own spec syntax, API schemas, selectors, fixtures, or test data mechanics. Route
-those details to `test-standards`, `api-testing`, `selectors`, `fixtures`, and
-`data-strategy`.
+own spec syntax, selectors, fixtures, or test data mechanics. Route
+those details to `test-standards`, `selectors`, `fixtures`, and `data-strategy`.
 
 The strategy is risk-based: cover the highest business and technical risk at
 the lowest reliable test layer.
@@ -26,13 +25,15 @@ the lowest reliable test layer.
 
 | Layer | Use For | Avoid |
 |---|---|---|
-| API | Contracts, auth, validation, CRUD status matrices, negative cases | Visual or interaction behavior |
+| Unit (Vitest, `lib/**/*.test.ts`) | Calculations, Zod schemas, permission rules | Anything that needs the database |
+| Integration (Vitest, `tests/integration/`) | `lib/*Service.ts` functions and queries on a test database | Visual or interaction behavior |
 | Functional UI | One user-facing feature or page behavior | Full business journeys |
-| E2E | Critical cross-feature journeys that prove system integration | Repeating every API/UI edge case |
+| E2E | Critical cross-feature journeys that prove system integration | Repeating every validation or UI edge case |
 | Setup/auth | Preparing reusable state such as storage files | Assertions unrelated to setup validity |
 
-Default to API tests for backend contracts and validation because they are
-faster, more deterministic, and easier to cover deeply. Use UI tests for
+The app uses Server Actions and has no REST API, so there are no API tests.
+Default to unit and integration tests for business rules and validation because
+they are faster and easier to cover deeply. Use UI tests for
 behaviors users perceive. Use E2E sparingly for the few journeys that must work
 as a complete product path.
 
@@ -42,15 +43,15 @@ as a complete product path.
 
 | Scenario | Preferred Location |
 |---|---|
-| Endpoint status codes and response schemas | `tests/{area}/api/` |
-| Request body validation and auth matrix | `tests/{area}/api/` |
-| Form validation messages and interactive states | `tests/{area}/functional/` |
-| Navigation, button behavior, visible feedback | `tests/{area}/functional/` |
-| Checkout/login/full purchase journey | `tests/{area}/e2e/` |
-| Cross-role or destructive workflow | API or E2E, tagged `@destructive` if state-changing |
+| Money math, schemas, permission matrix | `lib/<domain>/*.test.ts` |
+| Service functions and database queries | `tests/integration/` |
+| Form validation messages and interactive states | `e2e/tests/{area}/functional/` |
+| Navigation, button behavior, visible feedback | `e2e/tests/{area}/functional/` |
+| Full journey, such as quote → reserve → charge → close | `e2e/tests/{area}/e2e/` |
+| Cross-role workflow | `e2e/tests/{area}/e2e/`, with the `asSupervisor` / `asPersonal` fixtures |
 
-If a UI scenario requires many backend preconditions, create state through API
-setup and verify through the UI only where the user-visible behavior matters.
+If a UI scenario needs many preconditions, create them through the page objects
+with factory data, and test the underlying rule at the unit or integration layer.
 
 ---
 
@@ -61,11 +62,10 @@ setup and verify through the UI only where the user-visible behavior matters.
 | `@smoke` | Minimal deploy gate for critical happy paths |
 | `@sanity` | Fast confidence subset after focused changes |
 | `@regression` | Broader feature coverage before release |
-| `@api` | API-only contract and behavior tests |
 | `@e2e` | Complete user journey across features |
 | `@destructive` | State-changing test that must include cleanup; always wins |
 
-Each test has exactly one tag. `@functional` is not part of this framework.
+Each test has exactly one tag. `@functional` and `@api` are not used here.
 
 ---
 
@@ -74,26 +74,24 @@ Each test has exactly one tag. `@functional` is not part of this framework.
 Before writing tests for a feature, produce a small plan:
 
 ```text
-Feature: checkout
-Risk: payments and order creation are release-blocking.
+Feature: compras
+Risk: a wrong total or stock movement corrupts the accounts.
 
-API coverage:
-- POST /orders: 201, 401, 403, 422 field validation, 405
-- GET /orders/{id}: 200, 404, path fuzzing, 405
+Unit / integration coverage:
+- purchase total from its lines; schema rejects negative costs
+- saving a purchase writes the stock movements
 
 Functional UI coverage:
-- should show validation messages for missing checkout fields
-- should update totals when quantity changes
+- should ask for the account when "Ya está pagada" is checked without one
 
 E2E coverage:
-- should complete checkout for a valid cart
+- should register a purchase and show the new stock
 
 Out of scope:
-- visual styling and third-party payment provider sandbox outages
+- visual styling
 ```
 
-For API work, the coverage plan must enumerate every OpenAPI status code before
-code is generated. For UI work, exploration with `playwright-cli` is required
+For UI work, exploration with `playwright-cli` is required
 before selectors or page objects are changed.
 
 ---
@@ -111,8 +109,8 @@ later work.
 | P3 | Minor functional, copy, or usability issue | File bug; does not usually block release |
 | P4 | Cosmetic/docs-only issue | Track as backlog |
 
-API contract mismatches are bugs. Do not loosen schemas or drop tests to hide
-them; use the `api-testing` FIXME protocol.
+Do not loosen a schema or drop a test to hide a bug; use `test.skip` with a
+`// FIXME:` reason.
 
 ---
 
@@ -120,8 +118,8 @@ them; use the `api-testing` FIXME protocol.
 
 ```text
 Bad: test every validation rule through E2E only.
-Bad: call a destructive backend mutation @smoke because it is important.
-Bad: add a UI test for every API status code.
+Bad: call a destructive mutation @smoke because it is important.
+Bad: add a UI test for every rule a unit test already covers.
 Bad: mark a failing critical journey as non-blocking without severity rationale.
 ```
 
@@ -131,6 +129,5 @@ Bad: mark a failing critical journey as non-blocking without severity rationale.
 
 - `quality-gates` — release and merge readiness checks
 - `test-standards` — spec-file structure after scenarios are chosen
-- `api-testing` — API coverage matrix implementation
 - `playwright-cli` — mandatory UI exploration before UI implementation
 - `debugging` — failure investigation and escalation

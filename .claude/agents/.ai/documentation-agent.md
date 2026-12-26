@@ -15,7 +15,7 @@ Before starting work, read `.ai_project_memory/constitution.md` for project-wide
 ## Scope
 
 - API documentation, technical guides, architecture documents, user manuals, tutorials
-- Read access to `src/`, `docs/`, `config/`; write to `docs/`, `src/**/*.md`, `reports/docs/`
+- Read access to `app/`, `components/`, `lib/`, `prisma/`, `docs/`; write to `docs/`
 - Produces: OpenAPI docs, technical guides, compliance docs, diagrams
 
 ## Approach

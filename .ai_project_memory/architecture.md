@@ -21,7 +21,7 @@
 
 4. **Data Access** (`lib/prisma.ts`, `prisma/schema.prisma`) - Single Prisma client; schema + migrations.
 
-5. **Database Layer** (`prisma/dev.db`) - SQLite for local/dev via Prisma ORM. Swappable to PostgreSQL later by changing the Prisma `datasource` provider + `DATABASE_URL`; query code is unchanged.
+5. **Database Layer** (`dev.db`, set by `DATABASE_URL`) - SQLite for local/dev via Prisma ORM. Swappable to PostgreSQL later by changing the Prisma `datasource` provider + `DATABASE_URL`; query code is unchanged.
 
 ---
 
@@ -55,7 +55,7 @@ SQLite (dev) / PostgreSQL (later)
 
 **Characteristics**:
 - Normalized relational schema, managed by Prisma migrations (SQLite in dev).
-- Core entities: **Event** (with state: Reservado/Señado/Pagado/Cerrado/Suspendido/Presupuestado/Día festivo), **EventType**, **Client**, **Service**, **Provider/Staff** (prestador), **EventService**, **EventProvider**, **Bonificado** (complimentary service line), **Account** (cuenta), **Movement** (categories: Ingreso/Egreso/Transferencia/Arqueo/Inversión/Retiros), **Payment** (supplier/staff). Roadmap entities: Invitation/Guest, InventoryItem, FurnitureItem, Sale.
+- Core entities: **Event** (with state: Reservado/Señado/Pagado/En curso/Cerrado/Suspendido/Presupuestado/Día festivo), **EventType**, **Client**, **Service**, **Provider/Staff** (prestador), **EventService**, **EventProvider**, **Bonificado** (complimentary service line), **Account** (cuenta), **Movement** (categories: Ingreso/Egreso/Transferencia/Arqueo/Inversión/Retiros), **Payment** (supplier/staff). Inventory entities: **Insumo**, **Compra**, **StockMovement**, **EventConsumo**. Roadmap entities: Invitation/Guest, FurnitureItem, Sale.
 - The **Event** is the central aggregate: it links event type, client, services, providers, complimentary lines, and derives the financial summary (costo total, ganancia, subtotal, precio total). **`Event.totalPrice` is a derived, persisted value (not user input): it equals the subtotal (service prices − bonificados) and is recomputed via `recomputeEventTotalPrice()` whenever an event's services or bonificados change. Providers/staff are costs only and never affect price.** Movements and payments post against accounts and may be linked or not linked to an event.
 
 **Database**: SQLite (dev) via Prisma; migrate to PostgreSQL later with no query-code changes.
@@ -66,14 +66,13 @@ SQLite (dev) / PostgreSQL (later)
 
 ### System-Level Security
 - Secrets (`DATABASE_URL`, future API keys) in `.env` files, never committed.
-- Single-app auth: session/cookie-based login for staff (library TBD, e.g. Auth.js); role checks enforced inside Server Actions / Route Handlers.
+- Single-app auth: session/cookie-based login for staff (JWT via `jose` in `lib/auth`, routes guarded in `proxy.ts`); role checks enforced inside Server Actions / Route Handlers.
 - Public invitation links (roadmap) use unguessable tokens; no authenticated session required for guest RSVP.
 
 ### Security Rules
 - **NEVER** store connection strings in code
 - **NEVER** commit credentials to git
 - Use environment-specific configuration files
-- See `.ai/0_core_memory/security-rules.md` for full rules
 
 ---
 
