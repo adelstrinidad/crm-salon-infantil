@@ -52,7 +52,7 @@ Skills live in `.claude/skills/<skill-name>/SKILL.md`. Each skill is a directory
 | `ai1st-kit-` | Setup & framework configuration | ai1st-kit-engineer, ai1st-kit-project-init |
 | `ai1st-po-` | Product Owner workflow (UI capture, spec, clarify) | ai1st-po-capture-ui, ai1st-po-specify, ai1st-po-clarify |
 | `ai1st-dev-` | Planning & implementation | ai1st-dev-plan, ai1st-dev-plan-confidence, ai1st-dev-tasks, ai1st-dev-checklist, ai1st-dev-implement, ai1st-dev-test, ai1st-dev-verify |
-| `ai1st-qa-` | Quality assurance & testing | ai1st-qa-e2e-web-test-plan, ai1st-qa-verify-ui, ai1st-qa-verify-project-compliance |
+| `ai1st-qa-` | Quality assurance & testing | ai1st-qa-test-plan-documentation, ai1st-qa-verify-ui, ai1st-qa-verify-project-compliance |
 | `ai1st-arch-` | Architecture & legacy analysis | ai1st-arch-legacy-sys-analysis, ai1st-arch-legacy-analysis-lite, ai1st-arch-legacy-to-modern-design, ai1st-arch-legacy-to-modern-design-lite, ai1st-arch-setup-analysis-scope, ai1st-arch-code-quality-analysis |
 | `ai1st-ops-` | Operational utilities | ai1st-ops-sync-knowledge |
 | *(no prefix)* | Anthropic Tier 1 & community skills | frontend-design, webapp-testing |

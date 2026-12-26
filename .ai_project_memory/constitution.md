@@ -59,7 +59,6 @@
 ### 3.1 Tracking Requirements
 - **Tracking IDs**: Reference an issue/ticket ID in commits where one exists
 - **Git Configuration**: Configure appropriate user.email and user.name
-- **Work Logging**: Document tasks in `docs/ai/agent-work-files/`
 
 ### 3.2 Commit Messages
 - **Conventional Commits** format: `type: description`

@@ -36,10 +36,9 @@
 - Read `.ai_project_memory/` for project context
 
 ### Ask First
-- Major architectural changes
+- Migrations that drop or rewrite existing data
 - Adding new dependencies
-- Modifying shared components
-- Database schema changes
+- Replacing the framework, ORM, or auth approach
 
 ### Never Do
 - Commit secrets, API keys, or credentials
@@ -88,19 +87,3 @@ Example: "Address lookup in {SearchService}.cs:142"
    - `architecture.md` - System architecture and integration points
    - `constitution-frontend.md` - FE tech stack, commands, patterns
    - `constitution-backend.md` - BE tech stack, commands, patterns
-
-4. **`docs/ai/agent-work-files/`** - Work logs (append-only)
-
-### Knowledge Graph MCP: Session Helper Only
-
-**Use Knowledge Graph For**:
-- Temporary session notes during active work
-- Quick lookups within current session
-- Brainstorming and exploration
-
-**Do NOT Use Knowledge Graph For**:
-- Long-term knowledge (use git files instead)
-- Team-shared knowledge (not git-versioned)
-- Source of truth (files are source of truth)
-
----

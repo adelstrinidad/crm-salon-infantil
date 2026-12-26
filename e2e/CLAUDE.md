@@ -117,7 +117,6 @@ Detailed rules live in `.claude/skills/`. Read before generating in that area.
 - `debugging` — failure taxonomy, traces, UI mode, CI replay.
 - `type-safety` — TS strict, no-any. (Zod schemas only where useful; no API schemas.)
 - `api-testing` — **N/A for this project (no REST API).** Skip.
-- `ai-native-workflow` — onboarding, skill routing, lifecycle.
 - `skill-creator` — authoring/improving skills.
 
 ---
