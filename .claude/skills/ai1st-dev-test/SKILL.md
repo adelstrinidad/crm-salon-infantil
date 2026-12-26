@@ -62,7 +62,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    **Detection & Verification Logic**:
    - Check package.json for test scripts → verify test configuration exists
    - Check for Jest config (jest.config.js, jest.config.ts) → verify coverage settings
-   - Check for Vitest config (vitest.config.ts) → verify coverage settings
+   - Check for Vitest config (vitest.config.mts) → verify coverage settings
    - Check for Playwright config (playwright.config.ts) → verify E2E setup
    - Check for testing library packages → verify installed
    - Check for test utilities and mocks setup
