@@ -2,6 +2,7 @@
 // Rule: use plain z.string() in the form schema (what HTML sends), coerce/transform in eventSchema.
 
 import { z } from "zod";
+import { parseDateInput } from "@/lib/dates";
 
 export const EventState = {
   PRESUPUESTADO: "PRESUPUESTADO",
@@ -57,7 +58,7 @@ export const cobroInputSchema = z.object({
 
 export const cobroSchema = cobroInputSchema.transform((data) => ({
   ...data,
-  date: new Date(data.date),
+  date: parseDateInput(data.date),
 }));
 
 export type CobroInput = z.infer<typeof cobroInputSchema>;

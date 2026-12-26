@@ -69,8 +69,15 @@ export async function getBalanceSummaryCards(from: Date, to: Date, state?: Event
   const [events, movements] = await Promise.all([
     fetchEventsWithLines({ from, to, state }),
     // An annulled movement and its compensation cancel out — neither is a cost.
+    // Paying a prestador or staff line settles a cost the event already carries,
+    // so that EGRESO is not another expense.
     prisma.movement.findMany({
-      where: { AND: [{ date: { gte: from, lte: to } }, NOT_ANNULLED_WHERE] },
+      where: {
+        AND: [{ date: { gte: from, lte: to } }, NOT_ANNULLED_WHERE],
+        providerPayment: { is: null },
+        servicePayment: { is: null },
+        staffPayment: { is: null },
+      },
       include: { account: true },
     }),
   ]);

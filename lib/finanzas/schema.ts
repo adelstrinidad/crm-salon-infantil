@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parsePesosToCents } from "@/lib/money";
 import { isSignedPesos, MONEY_MESSAGES, pesosString } from "@/lib/validations/money";
+import { parseDateInput } from "@/lib/dates";
 
 export const MovementType = {
   INGRESO: "INGRESO",
@@ -87,7 +88,7 @@ export type MovementFormInput = z.infer<typeof movementFormInputSchema>;
 export const movementSchema = movementFormInputSchema.transform((d) => ({
   ...d,
   amount: parsePesosToCents(d.amount),
-  date: new Date(d.date),
+  date: parseDateInput(d.date),
   toAccountId: d.toAccountId || undefined,
   eventId: d.eventId || undefined,
 }));

@@ -146,23 +146,23 @@ export default async function ReportesPage({ searchParams }: Props) {
 
             {/* Summary cards */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
-              <Card className="p-3 space-y-1">
+              <Card role="group" aria-label="Ingresos eventos" className="p-3 space-y-1">
                 <p className="text-xs text-muted-foreground">Ingresos eventos</p>
                 <Money tone="success" className="text-lg font-semibold block">{fmt(cards.ingresosEventos)}</Money>
               </Card>
-              <Card className="p-3 space-y-1">
+              <Card role="group" aria-label="Egresos eventos" className="p-3 space-y-1">
                 <p className="text-xs text-muted-foreground">Egresos eventos</p>
                 <Money tone="loss" className="text-lg font-semibold block">{fmt(cards.egresosEventos)}</Money>
               </Card>
-              <Card className="p-3 space-y-1">
+              <Card role="group" aria-label="Otros egresos" className="p-3 space-y-1">
                 <p className="text-xs text-muted-foreground">Otros egresos</p>
                 <Money tone="loss" className="text-lg font-semibold block">{fmt(cards.otrosEgresos)}</Money>
               </Card>
-              <Card className="p-3 space-y-1">
+              <Card role="group" aria-label="Inversiones" className="p-3 space-y-1">
                 <p className="text-xs text-muted-foreground">Inversiones</p>
                 <Money tone="muted" className="text-lg font-semibold block">{fmt(cards.inversiones)}</Money>
               </Card>
-              <Card className="p-3 space-y-1 bg-muted/30">
+              <Card role="group" aria-label="Balance total" className="p-3 space-y-1 bg-muted/30">
                 <p className="text-xs text-muted-foreground">Balance total</p>
                 <Money value={cards.balanceTotal} signed className="text-lg font-semibold block">
                   {fmt(cards.balanceTotal)}

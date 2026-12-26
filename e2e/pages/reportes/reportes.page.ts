@@ -32,11 +32,13 @@ export class ReportesPage {
   }
 
   /**
-   * Open the reports hub.
+   * Open the reports hub, optionally for a date range (defaults to this month).
+   * @param {{ from: string; to: string }} [range] - Days as yyyy-mm-dd.
    * @returns {Promise<void>}
    */
-  async open(): Promise<void> {
-    await this.page.goto(Routes.REPORTES);
+  async open(range?: { from: string; to: string }): Promise<void> {
+    const query = range ? `?${new URLSearchParams(range)}` : "";
+    await this.page.goto(`${Routes.REPORTES}${query}`);
   }
 
   /**
@@ -45,7 +47,7 @@ export class ReportesPage {
    * @returns {Locator}
    */
   summaryCard(label: string): Locator {
-    return this.page.getByText(label, { exact: true }).first();
+    return this.page.getByRole("group", { name: label, exact: true });
   }
 
   /**

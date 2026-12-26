@@ -20,6 +20,7 @@
 | 6 | Edit a movement → changes persist | `@regression` | ☐ todo |
 | 7 | Delete a movement → removed from list | `@destructive` | ☐ todo |
 | 8 | Ingreso increases account balance (e2e via balance page) | `@e2e` | ☐ todo |
+| 9 | The list shows the day chosen in the form, on a server running in UTC | `@regression` | ✅ automated |
 
 **Reuse:** `MovimientoFormPage.createMovement(data)` is the generic create action for
 balance-effect e2e flows that need a movement on the books before asserting balance.
