@@ -25,6 +25,7 @@ export default defineConfig({
   timeout: 60_000,
   use: {
     baseURL: E2E_URL,
+    timezoneId: "America/Argentina/Buenos_Aires",
     trace: "on-first-retry",
   },
   projects: [
@@ -48,6 +49,10 @@ export default defineConfig({
     env: {
       DATABASE_URL: `file:./${E2E_DATABASE_FILE}`,
       NEXT_DIST_DIR: E2E_DIST_DIR,
+      // Production hosts run in UTC; the app must still keep venue time.
+      TZ: "UTC",
+      // Never send real mail from a test run, even if the shell exports a key.
+      RESEND_API_KEY: "",
     },
   },
 });

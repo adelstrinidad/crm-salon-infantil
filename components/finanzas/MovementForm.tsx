@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { movementFormInputSchema, MovementType, MOVEMENT_TYPE_LABELS, type MovementFormInput } from "@/lib/finanzas/schema";
+import { toDateInput } from "@/lib/dates";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,7 +53,7 @@ export function MovementForm({
     defaultValues: {
       type: MovementType.INGRESO,
       amount: "0",
-      date: new Date().toISOString().slice(0, 10),
+      date: toDateInput(new Date()),
       ...defaultValues,
     },
   });

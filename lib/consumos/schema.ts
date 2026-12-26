@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { REMOVAL_REASON_KEYS } from "./removalReasons";
 import { approvalShape } from "@/lib/auth/schema";
+import { parseDateInput } from "@/lib/dates";
 
 export const TABLE_COUNT = 5;
 
@@ -73,7 +74,7 @@ export const consumoPagoInputSchema = z.object({
 
 export const consumoPagoSchema = consumoPagoInputSchema.transform((data) => ({
   ...data,
-  date: new Date(data.date),
+  date: parseDateInput(data.date),
 }));
 
 export type ConsumoPagoInput = z.infer<typeof consumoPagoInputSchema>;

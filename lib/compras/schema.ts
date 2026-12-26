@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { parsePesosToCents } from "@/lib/money";
+import { parseDateInput } from "@/lib/dates";
 
 // Two-layer schema (see other domain modules): the *input* schema validates the
 // raw form strings (RHF works on these); the *output* schema transforms them to
@@ -49,7 +50,7 @@ export const compraSchema = compraFormInputSchema.transform((d) => {
   }));
   return {
     proveedorId: d.proveedorId,
-    date: new Date(d.date),
+    date: parseDateInput(d.date),
     // Conditional spread keeps `notes` an optional key (`notes?: string`) so
     // callers may omit it entirely instead of passing `notes: undefined`.
     ...(d.notes ? { notes: d.notes } : {}),

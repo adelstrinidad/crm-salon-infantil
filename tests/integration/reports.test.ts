@@ -5,15 +5,22 @@ import {
   makeAccount,
   makeService,
   makeProvider,
+  makeStaff,
   makeEvent,
   makeMovement,
 } from "./setup/db";
 import {
   getEventGroupedByType,
+  getEventPerformanceReport,
   getBalanceSummaryCards,
   getMovementSummary,
   getMovementsWithoutEvent,
 } from "@/lib/reports/reportsService";
+import {
+  settleProviderPayment,
+  settleServicePayment,
+  settleStaffPayment,
+} from "@/lib/pagos/pagosService";
 
 // Integration tests for the reports service — the heaviest calculation layer:
 // it loads events with their service/provider/bonificado lines, runs
@@ -34,9 +41,11 @@ async function eventWithService(opts: {
   cost: number;
   price: number;
   startAt?: Date;
+  state?: "PRESUPUESTADO" | "RESERVADO" | "SENADO" | "PAGADO" | "EN_CURSO" | "CERRADO" | "SUSPENDIDO";
 }) {
   const event = await makeEvent({
     eventType: opts.eventType,
+    state: opts.state ?? "RESERVADO",
     startAt: opts.startAt ?? new Date("2026-06-10T15:00:00"),
   });
   const service = await makeService({ cost: opts.cost, price: opts.price });
@@ -73,7 +82,7 @@ describe("getEventGroupedByType", () => {
   });
 
   it("includes provider cost and subtracts bonificados", async () => {
-    const event = await makeEvent({ eventType: "Cumpleaños" });
+    const event = await makeEvent({ eventType: "Cumpleaños", state: "RESERVADO" });
     const service = await makeService({ cost: 200, price: 1000 });
     const bonifService = await makeService({ price: 150 });
     const provider = await makeProvider({ cost: 400 });
@@ -120,6 +129,72 @@ describe("getBalanceSummaryCards", () => {
     expect(cards.inversiones).toBe(500);
     // 1000 - 200 - 400 - 500
     expect(cards.balanceTotal).toBe(-100);
+  });
+
+  it("counts every sold state and leaves out quotes and suspended events", async () => {
+    const line = { eventType: "Cumpleaños", qty: 1, cost: 200, price: 1000 };
+    for (const state of ["RESERVADO", "SENADO", "PAGADO", "EN_CURSO", "CERRADO"] as const) {
+      await eventWithService({ ...line, state });
+    }
+    await eventWithService({ ...line, state: "PRESUPUESTADO" });
+    await eventWithService({ ...line, state: "SUSPENDIDO" });
+
+    const cards = await getBalanceSummaryCards(RANGE_FROM, RANGE_TO);
+    expect(cards).toMatchObject({ ingresosEventos: 5000, egresosEventos: 1000, balanceTotal: 4000 });
+    const [row] = await getEventGroupedByType({ from: RANGE_FROM, to: RANGE_TO });
+    expect(row).toMatchObject({ count: 5, profit: 4000 });
+    // The per-event detail still lists all of them.
+    expect(await getEventPerformanceReport({ from: RANGE_FROM, to: RANGE_TO })).toHaveLength(7);
+  });
+
+  it("shows quotes when the user filters by that state", async () => {
+    await eventWithService({ eventType: "Cumpleaños", qty: 1, cost: 200, price: 1000, state: "PRESUPUESTADO" });
+    const cards = await getBalanceSummaryCards(RANGE_FROM, RANGE_TO, "PRESUPUESTADO");
+    expect(cards.ingresosEventos).toBe(1000);
+  });
+
+  it("keeps what was paid for a suspended event as an expense", async () => {
+    const acc = await makeAccount();
+    const event = await makeEvent({ state: "SUSPENDIDO" });
+    const provider = await makeProvider({ cost: 400 });
+    const line = await prisma.eventProvider.create({
+      data: { eventId: event.id, providerId: provider.id, cost: 400 },
+    });
+    expect((await settleProviderPayment(line.id, acc.id)).ok).toBe(true);
+
+    const cards = await getBalanceSummaryCards(RANGE_FROM, new Date(Date.now() + 60_000));
+    expect(cards).toMatchObject({ egresosEventos: 0, otrosEgresos: 400, balanceTotal: -400 });
+  });
+
+  // The event already carries what it owes its prestadores and staff. Paying
+  // them must not lower the balance a second time.
+  it("does not count a paid event line twice", async () => {
+    const acc = await makeAccount();
+    const event = await eventWithService({ eventType: "Cumpleaños", qty: 1, cost: 0, price: 5000 });
+    const provider = await makeProvider({ cost: 400 });
+    const backing = await makeProvider();
+    const service = await makeService({ cost: 200, price: 0, prestadorId: backing.id });
+    const staff = await makeStaff({ hourlyRate: 100 });
+    const providerLine = await prisma.eventProvider.create({
+      data: { eventId: event.id, providerId: provider.id, cost: 400 },
+    });
+    const serviceLine = await prisma.eventService.create({
+      data: { eventId: event.id, serviceId: service.id, qty: 1 },
+    });
+    const staffLine = await prisma.eventStaff.create({
+      data: { eventId: event.id, staffId: staff.id, estMinutes: 180, actualMinutes: 180 },
+    });
+    // Settlements are dated now, so the range has to reach today.
+    const to = new Date(Date.now() + 60_000);
+    const before = await getBalanceSummaryCards(RANGE_FROM, to);
+    expect(before).toMatchObject({ egresosEventos: 900, otrosEgresos: 0, balanceTotal: 4100 });
+
+    expect((await settleProviderPayment(providerLine.id, acc.id)).ok).toBe(true);
+    expect((await settleServicePayment(serviceLine.id, acc.id)).ok).toBe(true);
+    expect((await settleStaffPayment(staffLine.id, acc.id)).ok).toBe(true);
+    expect(await prisma.movement.count({ where: { type: "EGRESO" } })).toBe(3);
+
+    expect(await getBalanceSummaryCards(RANGE_FROM, to)).toEqual(before);
   });
 
   it("ignores annulled movements and their compensating reversals", async () => {

@@ -1,5 +1,6 @@
 import { test, expect } from "../../../fixtures/pom/test-options";
 import { generateMovimiento } from "../../../test-data/factories/movimientos/movimiento.factory";
+import { displayDate } from "../../../helpers/util/date";
 import { InvalidMoney } from "../../../test-data/static/util/money";
 
 test.describe("Movimientos — CRUD", () => {
@@ -23,6 +24,27 @@ test.describe("Movimientos — CRUD", () => {
         await movimientosListPage.open({ q: movimiento.description });
         await expect(
           movimientosListPage.rowByDescription(movimiento.description!),
+        ).toBeVisible();
+      });
+    },
+  );
+
+  test(
+    "should show the movement on the day that was chosen",
+    { tag: "@regression" },
+    async ({ movimientoFormPage, movimientosListPage }) => {
+      const movimiento = generateMovimiento();
+
+      await test.step("Given a movement recorded with a date", async () => {
+        await movimientoFormPage.createMovement(movimiento);
+      });
+
+      await test.step("Then the list shows that same day", async () => {
+        await movimientosListPage.open({ q: movimiento.description });
+        await expect(
+          movimientosListPage
+            .rowByDescription(movimiento.description!)
+            .getByRole("cell", { name: displayDate(movimiento.date!), exact: true }),
         ).toBeVisible();
       });
     },
