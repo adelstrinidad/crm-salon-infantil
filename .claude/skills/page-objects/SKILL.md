@@ -39,7 +39,7 @@ fixtures/pom/test-options.ts          ← single import point (do not modify for
 ### Phase 1: Discover existing pages
 ```bash
 ls pages/
-ls pages/app/           # substitute real area name
+ls pages/clientes/      # substitute real area name
 cat fixtures/pom/page-object-fixture.ts   # see what's already registered
 ```
 
@@ -53,60 +53,57 @@ playwright-cli snapshot
 ### Phase 3: Page Object Structure
 
 ```typescript
-// pages/{area}/[name].page.ts
-import { expect, Locator, Page } from '@playwright/test';
-import { ApiEndpoints, Messages } from '../../enums/app/app';
+// pages/clientes/cliente-form.page.ts (shortened)
+import { Locator, Page } from "@playwright/test";
+import { Routes } from "../../enums/app/routes";
 
-export class SettingsPage {
+export type ClienteFormData = { name: string; phone?: string };
+
+export class ClienteFormPage {
   constructor(private readonly page: Page) {}
 
   // ── LOCATORS (getters only — never assigned in constructor) ──────────────
 
   get nameInput(): Locator {
-    return this.page.getByLabel('Full name');
+    return this.page.getByLabel("Nombre");
   }
-
-  get saveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save changes' });
+  get phoneInput(): Locator {
+    return this.page.getByLabel("Teléfono");
   }
-
-  get successMessage(): Locator {
-    return this.page.getByText(Messages.SETTINGS_SAVED);
+  get submitButton(): Locator {
+    return this.page.getByRole("button", { name: /Crear cliente|Guardar/ });
   }
-
   get errorMessage(): Locator {
-    return this.page.getByRole('alert');
+    return this.page.getByText(/error|requerid|inválid/i);
   }
 
   // ── ACTION METHODS ───────────────────────────────────────────────────────
 
   /**
-   * Navigates to the settings page.
+   * Open the new-client form.
    * @returns {Promise<void>}
    */
-  async open(): Promise<void> {
-    await this.page.goto(`${process.env.APP_URL}/settings`, {
-      waitUntil: 'domcontentloaded',
-    });
+  async openNew(): Promise<void> {
+    await this.page.goto(Routes.CLIENTES_NUEVO); // relative to baseURL
   }
 
   /**
-   * Updates the user's display name.
-   * @param {string} name - The new display name.
+   * Fill all provided fields.
+   * @param {ClienteFormData} data - Client field values.
    * @returns {Promise<void>}
    */
-  async updateName(name: string): Promise<void> {
-    await this.nameInput.fill(name);
-    await this.saveButton.click();
-    await this.page.waitForResponse(
-      (r) => r.url().includes(ApiEndpoints.CURRENT_USER) && r.request().method() === 'PATCH'
-    );
+  async fill(data: ClienteFormData): Promise<void> {
+    await this.nameInput.fill(data.name);
+    if (data.phone) await this.phoneInput.fill(data.phone);
   }
 
-  // ── VERIFICATION METHODS ─────────────────────────────────────────────────
-
-  async verifySuccess(): Promise<void> {
-    await expect(this.successMessage).toBeVisible();
+  /**
+   * Submit the form and wait for the redirect to the client list.
+   * @returns {Promise<void>}
+   */
+  async submit(): Promise<void> {
+    await this.submitButton.click();
+    await this.page.waitForURL(`**${Routes.CLIENTES}`);
   }
 }
 ```
@@ -121,29 +118,14 @@ export class SettingsPage {
 ### Phase 4: Component Composition
 
 ```typescript
-// pages/components/navigation.component.ts
-import { Locator, Page } from '@playwright/test';
+// pages/components/sidebar.component.ts exists; compose it when a page needs it
+import { SidebarComponent } from "../components/sidebar.component";
 
-export class NavigationComponent {
-  constructor(private readonly page: Page) {}
-
-  get cartLink(): Locator {
-    return this.page.getByRole('link', { name: 'Cart' });
-  }
-
-  async openCart(): Promise<void> {
-    await this.cartLink.click();
-  }
-}
-
-// pages/{area}/product.page.ts — compose the component
-import { NavigationComponent } from '../components/navigation.component';
-
-export class ProductPage {
-  readonly nav: NavigationComponent;
+export class EjemploPage {
+  readonly sidebar: SidebarComponent;
 
   constructor(private readonly page: Page) {
-    this.nav = new NavigationComponent(page);
+    this.sidebar = new SidebarComponent(page);
   }
 }
 ```
@@ -153,23 +135,17 @@ export class ProductPage {
 This is the ONLY file to modify for POM registration. Never touch `test-options.ts` for this.
 
 ```typescript
-// fixtures/pom/page-object-fixture.ts
-import { test as base } from '@playwright/test';
-import { AppPage } from '../../pages/app/app.page';
-import { SettingsPage } from '../../pages/app/settings.page'; // ← add import
+// fixtures/pom/page-object-fixture.ts (shortened)
+import { test as base } from "@playwright/test";
+import { ClienteFormPage } from "../../pages/clientes/cliente-form.page"; // ← add import
 
 export type FrameworkFixtures = {
-  appPage: AppPage;
-  settingsPage: SettingsPage;  // ← add type
+  clienteFormPage: ClienteFormPage; // ← add type
 };
 
 export const test = base.extend<FrameworkFixtures>({
-  appPage: async ({ page }, use) => {
-    await use(new AppPage(page));
-  },
-
-  settingsPage: async ({ page }, use) => {  // ← add fixture
-    await use(new SettingsPage(page));
+  clienteFormPage: async ({ page }, use) => { // ← add fixture
+    await use(new ClienteFormPage(page));
   },
 });
 ```
@@ -179,27 +155,28 @@ export const test = base.extend<FrameworkFixtures>({
 ### Phase 6: Consume from test (ONLY valid pattern)
 
 ```typescript
-// tests/{area}/functional/settings.spec.ts
-import { test, expect } from '../../../fixtures/pom/test-options';
-import { UserFactory } from '../../../test-data/factories/app/user.factory';
+// tests/clientes/functional/clientes-crud.spec.ts (shortened)
+import { test, expect } from "../../../fixtures/pom/test-options";
+import { generateClient } from "../../../test-data/factories/clientes/client.factory";
 
-test.describe('Settings page', () => {
+test.describe("Clientes — CRUD", () => {
   test(
-    'should save name successfully',
-    { tag: '@smoke' },
-    async ({ settingsPage }) => {
-      await test.step('Given: user is on settings page', async () => {
-        await settingsPage.open();
+    "should create a client and show it in the list",
+    { tag: "@smoke" },
+    async ({ clienteFormPage, clientesListPage }) => {
+      const client = generateClient();
+
+      await test.step("When the new-client form is filled and submitted", async () => {
+        await clienteFormPage.openNew();
+        await clienteFormPage.fill(client);
+        await clienteFormPage.submit();
       });
 
-      await test.step('When: user updates their name', async () => {
-        await settingsPage.updateName(UserFactory.generate().name);
+      await test.step("Then the new client is findable in the list", async () => {
+        await clientesListPage.search(client.name);
+        await expect(clientesListPage.rowByName(client.name)).toBeVisible();
       });
-
-      await test.step('Then: success message is shown', async () => {
-        await settingsPage.verifySuccess();
-      });
-    }
+    },
   );
 });
 ```
@@ -210,7 +187,7 @@ test.describe('Settings page', () => {
 
 ```typescript
 // ❌ Manual instantiation in test
-const settings = new SettingsPage(page);
+const form = new ClienteFormPage(page);
 
 // ❌ Import from @playwright/test directly
 import { test } from '@playwright/test';

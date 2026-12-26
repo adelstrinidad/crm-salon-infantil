@@ -3,9 +3,8 @@ name: debugging
 description: >
   Teaches how to diagnose and fix failing or flaky Playwright tests using the
   right tool for each failure mode. Use when a test is failing, behaving
-  unexpectedly, flaky, or failing only on CI. Owns the failure-mode taxonomy,
-  capture defaults, Playwright tool selection, and the CI-only failure replay
-  workflow.
+  unexpectedly, or flaky. Owns the failure-mode taxonomy, capture defaults, and
+  Playwright tool selection.
 ---
 
 # Debugging Skill
@@ -40,8 +39,7 @@ bug.
 | P3 | Minor functional, copy, or usability issue | File bug; usually non-blocking |
 | P4 | Cosmetic or documentation-only issue | Track as backlog |
 
-When a failure reveals an API contract mismatch, use the `api-testing` FIXME
-protocol and assign severity from the user impact. Do not downgrade a bug just
+When a failure reveals an app bug, assign severity from the user impact. Do not downgrade a bug just
 because the test can be skipped with a FIXME.
 
 ---
@@ -52,36 +50,37 @@ because the test can be skipped with a FIXME.
 |---|---|---|
 | Wrong element / locator not found | Inspector — step through live | `npx playwright test <file> --debug` |
 | Wrong flow / unexpected page state | UI Mode — interactive replay | `npx playwright test <file> --ui` |
-| CI failure with no local repro | Trace Viewer — post-mortem | `npx playwright show-trace trace.zip` |
+| Failure you can't step through live | Trace Viewer — post-mortem | `npx playwright show-trace trace.zip` |
 | Headless agent debugging (no GUI) | CLI debug mode | `npx playwright test <file> --debug=cli` |
 | Read the HTML report offline | Report viewer | `npx playwright test <file> --reporter=html`, then `npx playwright show-report` |
 | Understand what requests fired | Network panel in UI Mode | `--ui` then Network tab |
 
 ### UI Mode (interactive replay)
 ```bash
-npx playwright test tests/app/functional/login.spec.ts --ui
+npx playwright test e2e/tests/clientes/functional/clientes-crud.spec.ts --ui
 ```
 Use for: wrong page state, missing elements, incorrect flow order, auth issues.
 Opens a GUI where you can step through each action, see DOM snapshots, and replay.
 
 ### Inspector (breakpoint stepping)
 ```bash
-npx playwright test tests/app/functional/login.spec.ts --debug
+npx playwright test e2e/tests/clientes/functional/clientes-crud.spec.ts --debug
 ```
 Use for: pinpointing the exact line where a locator fails. Add `await page.pause()`
 in code to pause at a specific point. **Remove `page.pause()` before committing.**
 
 ### Trace Viewer (post-mortem)
 ```bash
-# Download trace.zip from CI artifacts, then:
-npx playwright show-trace trace.zip
+# Retries are 0 locally, so ask for a trace; it lands in test-results/:
+npx playwright test <file> --trace on
+npx playwright show-trace test-results/<test>/trace.zip
 # With subcommands (Playwright 1.59+):
 npx playwright trace open trace.zip
 npx playwright trace actions trace.zip      # list all actions
 npx playwright trace action <id> trace.zip  # inspect specific action
 npx playwright trace snapshot <id> trace.zip
 ```
-Use for: CI-only failures where you cannot reproduce locally.
+Use for: intermittent failures you can't catch live.
 
 ### CLI debug (agentic / headless)
 ```bash
@@ -99,10 +98,9 @@ Use for: agent-driven debugging without a GUI. Step through actions via
 | `Timeout: waiting for locator` | Wrong selector / element not visible yet | Explore with `--debug`, fix locator using `getByRole` priority |
 | `strict mode violation: resolved to X elements` | Selector too broad | Scope with `.filter({ hasText: '...' })` or parent container |
 | `expect received false` | Using `.isVisible()` instead of `expect().toBeVisible()` | Replace with web-first assertion |
-| `Zod parse error / unrecognized_keys` | API response has fields not in schema | Add missing fields to schema, or `test.skip` + `// FIXME` if API drift |
 | `net::ERR_CONNECTION_REFUSED` | The suite's own server on :3100 didn't start | Read the `webServer` output; check the port is free |
 | Test timeout exceeded | Hard wait or missing assertion | Replace `waitForTimeout` with `expect().toBeVisible()` |
-| `Cannot read properties of undefined` | Schema parse failed or `any` type | Fix schema, remove `any` |
+| `Cannot read properties of undefined` | Missing setup data or an `any` type | Fix the setup, remove `any` |
 
 ---
 
@@ -116,8 +114,8 @@ use: {
 }
 ```
 
-On CI: artifacts are uploaded as `blob` reporter output and HTML report.
-Download them, then open with `npx playwright show-report` or `show-trace`.
+The reporter is `list`, so there is no HTML report unless you pass
+`--reporter=html`. The repo has no CI workflow yet.
 
 ---
 
@@ -130,9 +128,9 @@ npx playwright test <file> --repeat-each=5
 # Step 2: identify root cause
 # - Hard wait?          → replace with web-first assertion
 # - CSS selector?       → replace with getByRole
-# - Race condition?     → check if shared state is mutated in parallel
+# - Race condition?     → check state left by earlier specs in the run
 # - Stale data?         → use polling pattern (see below)
-# - Missing teardown?   → add afterEach/afterAll or use helper fixture
+# - Missing teardown?   → add afterEach/afterAll
 
 # Step 3: fix, then verify
 npx playwright test <file> --repeat-each=5
@@ -143,30 +141,9 @@ npx playwright test <file> --repeat-each=5
 ```typescript
 // ✅ Poll until consistent — never use waitForTimeout
 await expect(async () => {
-  const { status, body } = await apiRequest({
-    method: 'GET',
-    url: `${ApiEndpoints.PRODUCTS}/${id}`,
-    baseUrl: process.env.API_URL,
-  });
-  expect(status).toBe(200);
-  expect((body as Product).name).toBe(updatedName);
+  await clientesListPage.search(client.name);
+  await expect(clientesListPage.rowByName(client.name)).toBeVisible({ timeout: 1_000 });
 }).toPass({ timeout: 15_000, intervals: [1_000, 2_000, 3_000] });
-```
-
----
-
-## CI-Only Failure Replay Workflow
-
-1. Download CI artifacts (trace zip + HTML report) from the Actions run
-2. Open trace: `npx playwright show-trace trace.zip`
-3. Compare: what did the page look like at failure vs local run?
-4. Common CI-only causes:
-   - Missing env vars — compare `.env.e2e.example` with the CI secrets
-   - Auth token expiry between setup and test run
-
-```bash
-# Reproduce CI conditions locally
-npx playwright test --workers=1 --retries=0
 ```
 
 ---
@@ -186,7 +163,7 @@ await expect(locator).toBeVisible({ timeout: 60000 });  // hiding flakiness
 test.skip('this was failing', async () => { ... });
 
 // ❌ page.pause() committed
-await page.pause();  // blocks CI forever — remove before commit
+await page.pause();  // blocks the run — remove before commit
 
 // ❌ Hard wait as "fix"
 await page.waitForTimeout(3000);
@@ -196,5 +173,4 @@ await page.waitForTimeout(3000);
 
 ## Related Skills
 - `selectors` — fixing locator-based failures
-- `api-testing` — Phase 6 FIXME protocol for API behavior mismatches
 - `fixtures` — fixing teardown and race condition failures

@@ -106,10 +106,7 @@ Agents are specialist sub-processes defined in `.claude/agents/`. Skills can del
 | documentation-agent | haiku | API docs, guides |
 | verification-agent | sonnet | Post-implementation verification, bug reports |
 
-**Orchestration rules**:
-- **PARALLEL**: Independent read-only tasks (analysis + documentation, verify + other)
-- **SEQUENTIAL**: Dependent chain (Architecture -> Dev -> Verify -> Docs)
-- **DIRECT**: No agent needed for <50 lines, configs, quick fixes, <2min tasks
+**When to delegate**: see "Sub-Agent Delegation" in `.claude/CLAUDE.md`.
 
 **Skills + Agents integration**:
 - Skill with `context: fork` + `agent: Explore` = skill content becomes the prompt for an Explore subagent
@@ -222,7 +219,7 @@ Steps are numbered. Gates are mandatory human review points where the skill STOP
 **7. Completion Summary**:
 Every workflow skill ends with a summary showing what was created/changed and what to do next.
 
-### Claude 4.6 Prompting Best Practices
+### Prompting Best Practices for Current Claude Models
 
 Reference: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
@@ -231,7 +228,7 @@ Key patterns to apply when writing skills:
 <prompting_principles>
 
 **Be clear and direct.**
-State exactly what to do, not what to "consider." Claude 4.6 responds best to explicit instructions. "Extract all file paths from the config" beats "you might want to look at file paths."
+State exactly what to do, not what to "consider." Current Claude models respond best to explicit instructions. "Extract all file paths from the config" beats "you might want to look at file paths."
 
 **Add context for "why", not just "what".**
 Explaining motivation helps Claude generalize. Instead of "NEVER use ellipses", say "Your response will be read aloud by TTS, so never use ellipses since TTS can't pronounce them." Claude is smart enough to infer related rules.
@@ -239,8 +236,8 @@ Explaining motivation helps Claude generalize. Instead of "NEVER use ellipses", 
 **Use XML tags for structured context.**
 Wrap distinct content types in descriptive tags (`<instructions>`, `<context>`, `<rules>`). This prevents Claude from confusing rules with data. Nest tags for hierarchies.
 
-**Avoid over-prompting for Claude 4.6.**
-These models follow instructions well with concise prompts. Excessive repetition or SHOUTING IN CAPS degrades performance. Where older models needed "CRITICAL: You MUST use this tool when...", Claude 4.6 works better with "Use this tool when...". Instructions that previously undertriggered tools will now overtrigger — dial them back.
+**Avoid over-prompting.**
+These models follow instructions well with concise prompts. Excessive repetition or SHOUTING IN CAPS degrades performance. Where older models needed "CRITICAL: You MUST use this tool when...", current models work better with "Use this tool when...". Instructions that previously undertriggered tools will now overtrigger — dial them back.
 
 **Give functional roles, not persona claims.**
 Claude Code ignores identity claims ("You are an expert architect"). Instead, use functional behavioral rules: "Apply architecture review standards: check for single responsibility, layer violations, and coupling metrics."
@@ -262,22 +259,19 @@ If you want plain text output, write the prompt in plain text. If you want struc
 <agentic_patterns>
 
 **Parallel tool calls.**
-When multiple independent reads/searches are needed, make all calls in a single message. Claude 4.6 excels at parallel execution. Don't sequence what can be parallel.
-
-**Minimize hallucinations.**
-Include `<investigate_before_answering>` blocks: "Never speculate about code you have not opened. Read the file before answering." Claude 4.6 is less prone to hallucination but this guidance still helps.
+When multiple independent reads/searches are needed, make all calls in a single message. Don't sequence what can be parallel.
 
 **Balance autonomy and safety.**
 For skills with side effects, include guidance about confirming destructive actions. For read-only skills, let Claude proceed freely.
 
 **Reduce overengineering.**
-Claude 4.6 tends to overengineer. Include: "Only make changes that are directly requested. Keep solutions simple. Don't add features, abstractions, or documentation beyond what was asked."
+Where a skill's output tends to grow beyond the request, include: "Only make changes that are directly requested. Keep solutions simple. Don't add features, abstractions, or documentation beyond what was asked."
 
 **Context awareness.**
-Claude 4.6 tracks its remaining context window. For long-running skills, include: "Save progress to disk periodically. Your context will be compacted as it fills."
+For long-running skills, include: "Save progress to disk periodically. Your context will be compacted as it fills."
 
 **Subagent delegation.**
-Claude 4.6 has a strong predilection for subagents and may spawn them when direct tool calls are faster. Include guidance: "Use subagents when tasks can run in parallel or require isolated context. For simple searches, use direct Grep/Glob/Read calls."
+Subagents multiply cost, because each one re-reads its context. Say when delegation pays (large, independent pieces) and leave the rest to the main session.
 
 </agentic_patterns>
 
@@ -290,7 +284,7 @@ Claude 4.6 has a strong predilection for subagents and may spawn them when direc
 | Duplicating constitution rules in skills | Creates drift, wastes context | "Read `constitution.md` before proceeding" |
 | Vague completion criteria | No way to verify success | Define explicit output checklist |
 | No `$ARGUMENTS` block | Skill can't receive parameters | Always include User Input section |
-| Over-prompting with CAPS and repetition | Claude 4.6 overtriggers on aggressive instructions | Use normal, clear language. State rules once. |
+| Over-prompting with CAPS and repetition | Current models overtrigger on aggressive instructions | Use normal, clear language. State rules once. |
 | Giant monolithic SKILL.md (>500 lines) | Context overload, reduced instruction following | Split into SKILL.md + supporting files in references/ |
 | Missing or vague description | Claude can't auto-trigger; autocomplete unhelpful | Front-load the key use case in description (max 250 chars) |
 | Using `context: fork` for reference/knowledge skills | Subagent has no task to perform | Only use `context: fork` for skills with explicit work instructions |

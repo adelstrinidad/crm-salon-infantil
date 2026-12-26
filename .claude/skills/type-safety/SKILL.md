@@ -1,156 +1,56 @@
 ---
 name: type-safety
 description: >
-  Teaches how to define and use Zod schemas for API response validation and
-  factory typing. Use when the task involves schema creation, response parsing,
-  type inference, or fixing any-type violations in test code.
+  Typing rules for the Playwright suite under e2e/: no `any`, typed factories and
+  page-object form data, and where the app's Zod schemas live. Use when typing
+  test code or fixing any-type violations there.
 ---
 
 # Type Safety Skill
 
 ## Context
 
-Zero `any` types allowed. API response and request contracts are represented by
-Zod strict schemas. Factories validate generated payloads against request
-schemas. TypeScript strict mode is on.
-
-The repo uses Zod 4. `zod` and `zod/v4` both resolve to it; match the file you are editing.
-
-This skill owns schema and type mechanics. API status coverage belongs to
-`api-testing`, factory placement belongs to `data-strategy`, and spec structure
-belongs to `test-standards`.
+TypeScript strict mode is on and `any` is not allowed. The app has no REST API,
+so the suite has no response schemas: don't create `fixtures/api/schemas`.
 
 ---
 
-## Recipe
+## Rules
 
-### Schema Patterns
-
-```typescript
-// fixtures/api/schemas/{area}/[name]Schema.ts
-
-import { z } from 'zod/v4';
-import type { output as zOutput } from 'zod/v4';
-
-// ✅ ALWAYS z.strictObject() — never z.object()
-// z.strictObject() throws if response has unknown fields → catches API drift
-export const ProductSchema = z.strictObject({
-  id: z.number().int(),
-  name: z.string().min(1),
-  price: z.number().nonnegative(),
-  category_id: z.number().int(),
-  in_stock: z.boolean(),
-  created_at: z.string(),
-});
-
-// Paginated wrapper (reusable generic)
-export const createPaginatedSchema = <T extends z.ZodTypeAny>(itemSchema: T) =>
-  z.strictObject({
-    data: z.array(itemSchema),
-    total: z.number().int().nonnegative(),
-    current_page: z.number().int().positive(),
-    last_page: z.number().int().positive(),
-    per_page: z.number().int().positive(),
-    from: z.number().int().nullable(),
-    to: z.number().int().nullable(),
-  });
-
-export const PaginatedProductSchema = createPaginatedSchema(ProductSchema);
-
-// Export inferred types — never define types manually alongside schemas
-export type Product = zOutput<typeof ProductSchema>;
-export type PaginatedProduct = zOutput<typeof PaginatedProductSchema>;
-```
-
-### Shared error schemas (already in repo)
-
-```typescript
-// fixtures/api/schemas/util/errorResponseSchema.ts — already exists, import from here
-
-import {
-  BadRequestResponseSchema,
-  UnauthorizedResponseSchema,
-  NotFoundResponseSchema,
-  MethodNotAllowedResponseSchema,
-} from '../../../fixtures/api/schemas/util/errorResponseSchema';
-```
-
-Never redefine error schemas inline — always import from `errorResponseSchema.ts`.
-
-### Using Schemas in Tests
-
-```typescript
-// ✅ Exact validation pattern required by CLAUDE.md
-expect(ProductSchema.parse(body)).toBeTruthy();
-
-// ✅ With type assertion for body extraction
-const { status, body } = await apiRequest<Product>({
-  method: 'GET',
-  url: `${ApiEndpoints.PRODUCTS}/${id}`,
-  baseUrl: process.env.API_URL,
-});
-expect(status).toBe(200);
-expect(ProductSchema.parse(body)).toBeTruthy();
-
-// ✅ Paginated
-const { status, body } = await apiRequest<PaginatedProduct>({ ... });
-expect(status).toBe(200);
-expect(PaginatedProductSchema.parse(body)).toBeTruthy();
-```
-
-### Factory Types
-
-```typescript
-// test-data/factories/{area}/[name].factory.ts
-import {
-    ProductRequest,
-    ProductRequestSchema,
-} from '../../../fixtures/api/schemas/app/productSchema';
-
-export const generateProduct = (
-    overrides?: Partial<ProductRequest>
-): ProductRequest => {
-    return ProductRequestSchema.parse({
-        name: faker.commerce.productName(),
-        ...overrides,
-    });
-};
-```
+- A form page object exports the type of the data it fills, such as
+  `ClienteFormData` in `e2e/pages/clientes/cliente-form.page.ts`.
+- A factory takes `Partial<ThatType>` as overrides and returns `ThatType`. Import
+  it with `import type`.
+- Locator getters return `Locator`; action methods declare their return type.
+- Static data uses `as const`, so its values keep their literal types.
+- Use `unknown` plus a check when a type really isn't known.
 
 ---
 
-## Anti-Patterns (NEVER)
+## The App's Zod Schemas
 
-```typescript
-// ❌ Loose schema
-const schema = z.object({ id: z.number() });  // use z.strictObject()
-
-// ❌ any type
-const body: any = await response.json();
-
-// ❌ Manual type definition alongside schema
-type Product = { id: number; name: string };  // derive from schema instead
-
-// ❌ Bare schema parse — insufficient
-ProductSchema.parse(body);  // must be: expect(ProductSchema.parse(body)).toBeTruthy()
-
-// ❌ Type generic without schema validation
-const body = response.body as Product;  // no runtime validation
-```
+Form schemas live in `lib/<domain>/schema.ts`, with the type derived from the
+schema (`z.infer<typeof clientFormSchema>`). Test them with Vitest in
+`lib/<domain>/schema.test.ts`, not through Playwright. The repo uses Zod 4: `zod`
+and `zod/v4` both resolve to it, so match the file you are editing.
 
 ---
 
-## Where Things Live
+## Anti-Patterns
 
-| Asset | Location |
-|---|---|
-| Entity schemas | `fixtures/api/schemas/{area}/[name]Schema.ts` |
-| Shared error schemas | `fixtures/api/schemas/util/errorResponseSchema.ts` |
-| Exported types | Same file as schema (bottom, `export type X = zOutput<typeof XSchema>`) |
-| Factory input types | Derived from schema in `test-data/factories/{area}/[name].factory.ts` |
+```typescript
+// Bad: any
+const data: any = generateClient();
+
+// Bad: redeclaring a type that the page object already exports
+type Client = { name: string; phone?: string };
+
+// Bad: hand-written type next to a Zod schema
+type ClientInput = { name: string };  // use z.infer<typeof clientFormSchema>
+```
 
 ---
 
 ## Related Skills
-- `api-testing` — where schemas are consumed
-- `data-strategy` — Faker factories typed with schema output types
+- `data-strategy` — factories and static data
+- `page-objects` — where form data types are declared

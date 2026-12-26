@@ -29,15 +29,16 @@ notify the human.
 
 Use source-of-truth values before opening a page:
 
-- Base URLs come from `process.env.*` declared in `env/`.
-- Routes come from `enums/{area}/*`.
-- Storage-state paths come from `enums/{area}/*`.
+- Explore the dev server on `http://localhost:3000`; the suite's own server on
+  :3100 only runs during a test run.
+- Routes come from `e2e/enums/app/routes.ts`.
+- Storage-state paths come from `e2e/enums/util/storage.ts`.
 - Real `{area}` folders must be discovered with `ls`.
 
 ```bash
-ls pages
-ls tests
-ls enums
+ls e2e/pages
+ls e2e/tests
+ls e2e/enums
 ```
 
 ### Phase 2: Open Or Navigate

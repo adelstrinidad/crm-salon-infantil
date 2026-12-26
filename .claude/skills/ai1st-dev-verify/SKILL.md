@@ -33,10 +33,9 @@ Given the review scope, do this:
    - If no feature context (uncommitted/project/path review), skip feature-specific checks
 
 3. Load project context to understand principles, standards, and restrictions:
-   - Read `constitution.md` at project root
+   - Read `.ai_project_memory/constitution.md`
    - Follow any `@import` directives found in constitution to load additional context files
-   - Read project general overview from `specs/general`
-   - Read all domain model descriptions from `specs/domain-model`
+   - Read `.ai_project_memory/general-overview.md` and `prisma/schema.prisma`
 
 4. Collect files to review based on confirmed scope:
    - **Branch changes**: git diff main...HEAD (or specified base branch)

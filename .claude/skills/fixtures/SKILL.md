@@ -39,20 +39,20 @@ Every page object fixture lives here. Add to `FrameworkFixtures` type and
 
 ```typescript
 import { test as base } from '@playwright/test';
-import { LoginPage } from '../../pages/app/login.page';
-import { SettingsPage } from '../../pages/app/settings.page';
+import { LoginPage } from '../../pages/auth/login.page';
+import { ClienteFormPage } from '../../pages/clientes/cliente-form.page';
 
 export type FrameworkFixtures = {
   loginPage: LoginPage;
-  settingsPage: SettingsPage;
+  clienteFormPage: ClienteFormPage;
 };
 
 export const test = base.extend<FrameworkFixtures>({
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page));
   },
-  settingsPage: async ({ page }, use) => {
-    await use(new SettingsPage(page));
+  clienteFormPage: async ({ page }, use) => {
+    await use(new ClienteFormPage(page));
   },
 });
 ```

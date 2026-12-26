@@ -14,7 +14,7 @@ This skill contains prompt templates for common development tasks. Use them as s
 
 ## Guardrails
 
-`CLAUDE.md` owns the global constitution. This skill keeps only the prompt-level
+`e2e/CLAUDE.md` owns the rules for the suite. Paths below are relative to `e2e/`. This skill keeps only the prompt-level
 reminders needed while generating artifacts:
 
 - Resolve every `{area}` placeholder with `ls` before writing paths.
@@ -22,9 +22,7 @@ reminders needed while generating artifacts:
 - Values come from the right source of truth: `process.env.*`, `enums/**`,
   `test-data/factories/**`, or `test-data/static/**`.
 - UI work requires `playwright-cli` exploration before selectors or page objects.
-- API work requires OpenAPI/Swagger first, then a status-code coverage plan.
-- API specs use the `apiRequest` fixture. Raw Playwright `request` belongs only
-  in fixture/helper internals; load `fixtures` before using it.
+- The app has no REST API: don't create API tests, `apiRequest`, or response schemas.
 - After modifying tests, run affected tests. For release readiness, load
   `quality-gates`.
 
@@ -41,11 +39,9 @@ Match the user's request to one of the categories below. Each category has a ded
 | Coverage plan / suite balance | Test Strategy Tasks | `test-strategy`, `quality-gates` |
 | Page object / component | Page Object Tasks | `page-objects`, `selectors`, `playwright-cli` |
 | Functional / E2E test | Test Tasks | `test-standards`, `data-strategy` |
-| API test | Test Tasks → Add API Test | `api-testing`, `test-standards` |
-| Zod response schema | API Schema Tasks | `api-testing`, `type-safety` |
 | Data factory | Data Factory Tasks | `data-strategy`, `type-safety` |
-| Static test data | Data Factory Tasks → Static Test Data | `data-strategy`, `api-testing` |
-| Fixture (POM / helper) | Fixture Tasks | `fixtures`, `helpers` |
+| Static test data | Data Factory Tasks → Static Test Data | `data-strategy` |
+| Fixture | Fixture Tasks | `fixtures`, `helpers` |
 | UI component | Component Tasks | `page-objects`, `selectors` |
 
 ### Phase 2: Discover the real area/path names
@@ -56,10 +52,9 @@ Every template below contains `{area}` as a placeholder. Before generating code,
 |---|---|
 | Page object location | `ls pages/` |
 | Test location | `ls tests/` |
-| Zod schema location | `ls fixtures/api/schemas/` |
 | Data factory location | `ls test-data/factories/` |
 | Static data location | `ls test-data/static/` |
-| Endpoint enum location | `ls enums/` |
+| Enum location | `ls enums/` |
 
 ### Phase 3: Select and customize the matching prompt template
 
@@ -67,11 +62,11 @@ Open the template section identified in Phase 1. Copy the block that matches the
 
 ### Phase 4: Load the specialized skill when you need deep rules
 
-The templates intentionally stay shallow. When the task needs more than the template's bullets — e.g., full status-code coverage for an API endpoint, selector exploration rules for a page object, or fixture composition patterns — load the specialized skill listed for that category in Phase 1 and follow it end-to-end. **Do not reimplement that skill's rules inline in your prompt.**
+The templates intentionally stay shallow. When the task needs more than the template's bullets — e.g., selector exploration rules for a page object, or fixture composition patterns — load the specialized skill listed for that category in Phase 1 and follow it end-to-end. **Do not reimplement that skill's rules inline in your prompt.**
 
 ### Phase 5: Apply guardrails while generating
 
-Re-read `CLAUDE.md` plus the specialized skill for the artifact before writing
+Re-read `e2e/CLAUDE.md` plus the specialized skill for the artifact before writing
 code. Every generated file must obey the relevant hard-stop rules. If a template
 and a specialized skill disagree, the specialized skill wins.
 
@@ -80,24 +75,17 @@ and a specialized skill disagree, the specialized skill wins.
 After generating code, confirm each box:
 
 - [ ] Imports are from `fixtures/pom/test-options.ts` (never `@playwright/test` in specs)
-- [ ] Paths, credentials, endpoints, routes, messages, roles, and storage-state paths come from `process.env.*`, `enums/{area}/*`, or `enums/util/*` — nothing hardcoded
+- [ ] Paths, credentials, routes, messages, roles, and storage-state paths come from `process.env.*`, `enums/{area}/*`, or `enums/util/*` — nothing hardcoded
 - [ ] Locators follow `getByRole` / `getByLabel` / `getByPlaceholder` / `getByText` / `getByTestId` — no XPath
 - [ ] No `any` types
 - [ ] No hard waits (`waitForTimeout`)
 - [ ] No JSDoc on locator getters/methods (JSDoc only on action methods)
-- [ ] Multi-action tests use `test.step` with Given/When/Then structure; API tests with 2+ API calls step each call
-- [ ] Each test has exactly ONE tag from `@smoke`, `@sanity`, `@regression`, `@e2e`, `@api`, `@destructive` (never `@functional`, never multiple)
+- [ ] Multi-action tests use `test.step` with Given/When/Then structure
+- [ ] Each test has exactly ONE tag from `@smoke`, `@sanity`, `@regression`, `@e2e`, `@destructive` (never `@functional` or `@api`, never multiple)
 - [ ] Tags live on individual tests, not on `test.describe()` blocks
 - [ ] Tests that modify shared state are tagged **only** `@destructive` (which overrides any other importance tag)
 - [ ] Happy-path test data uses factories; curated invalid values come from `test-data/static/util/` or `test-data/static/{area}/`
-- [ ] Zod schemas use `z.strictObject()` — never `z.object()`
-- [ ] API response validation uses `expect(SchemaName.parse(body)).toBeTruthy();`
-- [ ] API tests with request bodies include empty-body + per-field omission + per-field invalid-type `for...of` loops (universal arrays imported from `test-data/static/util/invalid-values.ts`)
-- [ ] **Coverage audit:** Every status code in the OpenAPI spec has a matching test (or `test.skip` + `// FIXME`)
-- [ ] **Path parameter tests:** Endpoints with path params have the invalid-format data-driven loop
-- [ ] **405 tests:** At least one unsupported HTTP method test per endpoint
-- [ ] **Auth matrix:** Endpoints with `security` have both 401 (no token) and 403 (wrong role) tests
-- [ ] **Behavior mismatches:** Any divergence from spec uses `test.skip` + `// FIXME: <ticket-url>`, never silent omission
+- [ ] A test skipped for a known bug has `test.skip` + `// FIXME:` and a reason, never silent omission
 - [ ] No explore-only or throwaway test files committed
 
 ### Phase 7: Run the affected tests and confirm zero failures
@@ -106,17 +94,17 @@ After generating code, confirm each box:
 
 Run a specific test file:
 ```bash
-npx playwright test tests/app/functional/todo.spec.ts
+npm run test:e2e -- e2e/tests/clientes/functional/clientes-crud.spec.ts
 ```
 
 Run multiple files:
 ```bash
-npx playwright test tests/app/functional/todo.spec.ts tests/app/e2e/todo.spec.ts
+npm run test:e2e -- e2e/tests/compras/functional e2e/tests/compras/e2e
 ```
 
 Run by tag (useful when adding tests to an existing suite):
 ```bash
-npx playwright test --grep @smoke
+npm run test:e2e -- --grep @smoke
 ```
 
 Run the full e2e suite (`npm test` runs only the Vitest unit and integration tests):
@@ -146,11 +134,8 @@ Quick reference for where each artifact lives:
 | Task | Key Files | Primary Tool / Fixture |
 |---|---|---|
 | Add page object | `pages/{area}/` | `page-object-fixture.ts` |
-| Add API schema | `fixtures/api/schemas/{area}/` | Zod |
 | Add test | `tests/{area}/` | `test-options.ts` |
-| Add API test | `tests/{area}/api/` | `apiRequest` fixture |
-| Add setup/teardown | `fixtures/helper/` | `helper-fixture.ts` |
-| Add data factory | `test-data/factories/{area}/` | Faker + Zod |
+| Add data factory | `test-data/factories/{area}/` | Faker |
 | Add component | `pages/components/` | N/A |
 
 ---
@@ -165,7 +150,7 @@ Create a coverage plan for [FEATURE].
 Requirements:
 - Load the test-strategy skill first.
 - Identify risks and user-critical paths.
-- Decide which scenarios belong in API, functional UI, E2E, or setup.
+- Decide which scenarios belong in unit, integration, functional UI, or E2E.
 - Identify destructive scenarios and required cleanup.
 - Identify required quality gates before merge/release.
 - Do not generate test code until the coverage plan is accepted.
@@ -182,7 +167,7 @@ Requirements:
 ```
 Create a new page object for [PAGE NAME].
 
-First, run `ls pages/` to find the correct area subdirectory (e.g., front-office, back-office).
+First, run `ls pages/` to find the correct area subdirectory (e.g., clientes, eventos).
 
 Then use playwright-cli to navigate to [URL] and explore the page to discover:
 - Element roles, labels, and accessible names
@@ -213,7 +198,7 @@ Requirements:
 - NO JSDoc on locator getters/methods
 - JSDoc with @param and @returns on action methods only
 - Register in fixtures/pom/page-object-fixture.ts
-- Follow the pattern from pages/app/app.page.ts
+- Follow the pattern from pages/clientes/cliente-form.page.ts
 ```
 
 ### Add Locators to Existing Page
@@ -234,7 +219,7 @@ Add an action method to [PAGE_NAME] page object:
 - Method name: [methodName]
 - Purpose: [what it does]
 - Parameters: [list parameters]
-- Wait for: [API response or element state]
+- Wait for: [element state or URL]
 
 Include proper return type and JSDoc comment.
 ```
@@ -301,66 +286,6 @@ export const CASES = [
 ] as const;
 ```
 
-### Add API Test
-
-```
-Create an API test for [ENDPOINT]:
-- HTTP method: [GET|POST|PUT|DELETE|PATCH]
-- Endpoint: [/api/path]
-- Request body schema: [describe fields and their types]
-- Expected response schema: [describe fields]
-
-FIRST: Source the contract. If OpenAPI / Swagger documentation exists, build
-schemas and tests strictly from it. Only explore the live endpoint if no
-documentation is available. Then build a coverage plan by listing every status
-code from the spec for this endpoint, stating what test will cover each.
-Present the plan before generating code.
-
-Requirements:
-- Create Zod schema in fixtures/api/schemas/{area}/ (run `ls fixtures/api/schemas/` first; use z.strictObject())
-- Use the apiRequest fixture (destructured from test context)
-- Validate every response with: expect(SchemaName.parse(body)).toBeTruthy();
-- Pull endpoint paths from `enums/{area}/*` (e.g., `ApiEndpoints.PRODUCTS`) — never hardcode
-- Pull URLs and tokens from process.env.* — never hardcode
-- Tag with @api
-- For invalid-type tests: use arrays from test-data/static/util/invalid-values.ts
-  (INVALID_STRING_VALUES, INVALID_NUMBER_VALUES, etc.) — never redefine inline
-- Field-specific boundary / range violations may stay inline in the spec
-- Use factory data (generateX()) for the valid base payload
-- For endpoints with path params: invalid format data-driven loop
-  (numeric, boolean-like, special chars, SQL injection)
-- For endpoints with auth: 401 (no token) and 403 (wrong role) tests
-- For all endpoints: at least one 405 test with unsupported HTTP method
-- Any test that would fail due to API bug: test.skip +
-  /* eslint-disable playwright/no-skipped-test */ + // FIXME: <ticket-url>, never omit
-```
-
----
-
-## API Schema Tasks
-
-> **Important:** Source schemas from OpenAPI / Swagger documentation when it exists. Only capture the live response shape as a fallback for undocumented endpoints. See the `api-testing` skill (Phase 1).
-
-### Create a New Zod Schema (From Documentation — Default)
-
-```
-Create a Zod schema for [ENDPOINT] based on the OpenAPI / Swagger documentation.
-
-First, run `ls fixtures/api/schemas/` to find the correct area subdirectory.
-
-Then generate the schema from the documented contract:
-- Location: fixtures/api/schemas/{area}/[name]Schema.ts  (use real area name from ls)
-- Use z.strictObject() — never z.object()
-- Field types, required/optional, nullability, and nested shapes exactly match the spec
-- Proper Zod validators (z.email(), z.uuid(), z.url(), z.int(), etc.)
-- Export both the schema and the inferred TypeScript type
-- Follow the pattern from fixtures/api/schemas/app/userSchema.ts
-
-If a runtime response disagrees with the schema later, that is a bug — report it
-and wrap the test with test.skip + // FIXME: <ticket-url>.
-Do NOT loosen the schema to match buggy behavior.
-```
-
 ---
 
 ## Data Factory Tasks
@@ -371,7 +296,7 @@ Do NOT loosen the schema to match buggy behavior.
 Create a data factory for [DATA TYPE]:
 - Location: test-data/factories/{area}/[name].factory.ts  (run `ls test-data/factories/` first)
 - Use @faker-js/faker for data generation
-- Validate output with Zod schema from fixtures/api/schemas/
+- Type the payload with the page object's form type (e.g. ClienteFormData)
 - Support overrides parameter for customization
 - Keep externally constrained IDs as required refs passed into the factory
 
@@ -398,26 +323,6 @@ Requirements:
 - No separate fixture file needed for page objects
 ```
 
-### Add a Helper Fixture (Setup/Teardown)
-
-```
-Create a helper fixture for [PURPOSE]:
-- Location: fixtures/helper/helper-fixture.ts (add to existing)
-- Fixture name: [fixtureName]
-- Purpose: [what precondition it sets up and tears down]
-
-Requirements:
-- Add return type to HelperFixtures
-- Use apiRequest from plain-function.ts for API calls
-- Implement setup → use() → teardown pattern
-- Setup: Create precondition via API before the test
-- Yield: Pass created data to the test via use()
-- Teardown: Clean up after the test (runs even on failure)
-- Already merged into test-options.ts (no extra registration needed)
-- Promote to a helper fixture only when the same setup/teardown is reused
-  across 3+ spec files (see the fixtures skill)
-```
-
 ### Add a New Fixture Category
 
 ```
@@ -441,7 +346,7 @@ Create a component object for [COMPONENT NAME](e.g., header, a date picker, a dr
 - Elements: [list of elements]
 - Actions: [list of actions]
 
-The component should be composable into page objects. Follow the pattern from pages/components/navigation.component.ts
+The component should be composable into page objects. Follow the pattern from pages/components/sidebar.component.ts
 ```
 
 Examples
@@ -450,10 +355,10 @@ Example 1: Add a new page and a functional test for it
 Actions:
 ```
 Phase 1 — Task categories: Page object + Functional test.
-Phase 2 — Run ls pages/ and ls tests/ to resolve {area} (e.g., app).
+Phase 2 — Run ls pages/ and ls tests/ to resolve {area} (e.g., clientes).
 Phase 3 — Copy Add a New Page Object (With Exploration) and Create a Functional Test templates; fill in [PAGE NAME], [URL], [FEATURE], scenarios.
 Phase 4 — Load the playwright-cli skill for the exploration run; load page-objects for locator and registration rules; load test-standards for tagging and structure.
 Phase 5 — Apply guardrails: getByRole first, no JSDoc on getters, one @smoke tag, factory data only.
 Phase 6 — Walk the checklist.
-Phase 7 — Run npx playwright test tests/app/functional/settings.spec.ts and confirm green.
+Phase 7 — Run npm run test:e2e -- e2e/tests/{area}/functional/[name].spec.ts and confirm green.
 ```

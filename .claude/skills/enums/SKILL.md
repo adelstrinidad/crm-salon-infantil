@@ -2,8 +2,8 @@
 name: enums
 description: >
   Teaches how to define, locate, and use enum source-of-truth files under
-  enums/{area}/ and enums/util/. Use when adding or updating endpoint paths,
-  UI routes, reusable UI messages, storage-state paths, roles, status values,
+  enums/{area}/ and enums/util/. Use when adding or updating UI
+  routes, reusable UI messages, storage-state paths, roles, status values,
   error codes, or any repeated string literal that should not live in tests.
 ---
 
@@ -11,10 +11,9 @@ description: >
 
 ## Context
 
-`CLAUDE.md` makes `enums/**` the source of truth for repeated strings that are
+`e2e/CLAUDE.md` makes `enums/**` the source of truth for repeated strings that are
 not test data:
 
-- endpoint paths
 - route paths
 - reusable UI messages
 - storage-state paths
@@ -43,68 +42,36 @@ Resolve `{area}` with `ls enums` before creating or importing files.
 
 ## Current Pattern
 
-```typescript
-// enums/app/app.ts
+| File | Enums |
+|---|---|
+| `enums/app/routes.ts` | `Routes` |
+| `enums/app/messages.ts` | `Messages`, `RoleLabel`, `NavLabel` |
+| `enums/app/event.ts` | `EventStateLabel`, `MovementTypeLabel` |
+| `enums/util/storage.ts` | `StorageStatePaths` |
 
-export enum Messages {
-    LOGIN_SUCCESS = 'Successfully logged in',
-    LOGIN_FAILED = 'Invalid credentials',
-}
-
-export enum Routes {
-    CHECKOUT = '/checkout',
-    PRODUCT = '/product',
-}
-
-export enum ApiEndpoints {
-    LOGIN = '/users/login',
-    PRODUCTS = '/products',
-}
-
-export enum StorageStatePaths {
-    APP = '.auth/app/appStorageState.json',
-    ADMIN_APP = '.auth/app/adminAppStorageState.json',
-}
-```
-
-Shared utility enums live under `enums/util/`:
-
-```typescript
-// enums/util/roles.ts
-export enum Roles {
-    ADMIN = 'admin',
-    USER = 'user',
-    GUEST = 'guest',
-}
-```
+Keys are English `UPPER_SNAKE_CASE`, except names taken from the app's own
+routes and states. Values are the Spanish UI text or the route.
 
 ---
 
 ## Usage
 
 ```typescript
-import { ApiEndpoints, Messages, Routes } from '../../../enums/app/app';
-import { Roles } from '../../../enums/util/roles';
+// in a page object: pages/clientes/clientes-list.page.ts
+import { Routes } from "../../enums/app/routes";
+await this.page.goto(Routes.CLIENTES);   // relative to baseURL
 
-await page.goto(`${process.env.APP_URL}${Routes.CHECKOUT}`);
-await expect(loginPage.successMessage).toContainText(Messages.LOGIN_SUCCESS);
-
-const { status, body } = await apiRequest({
-    method: 'GET',
-    url: ApiEndpoints.PRODUCTS,
-    baseUrl: process.env.API_URL,
-    headers: process.env.ACCESS_TOKEN,
-});
-
-expect(user.role).toBe(Roles.USER);
+// in a spec
+import { Messages } from "../../../enums/app/messages";
+await expect(page.getByText(Messages.SAVED)).toBeVisible();
 ```
 
 ---
 
 ## Rules
 
-- Do not invent enum values. Confirm UI text with `playwright-cli` and endpoint
-  paths with OpenAPI/Swagger.
+- Do not invent enum values. Confirm UI text with `playwright-cli` and routes
+  against the folders in `app/`.
 - Do not put credentials, base URLs, or tokens in enums. Use `process.env.*`.
 - Do not put payload data or invalid test cases in enums. Use `test-data/**`.
 - Do not duplicate an enum value in another constants file.
@@ -116,11 +83,11 @@ expect(user.role).toBe(Roles.USER);
 ## Anti-Patterns
 
 ```typescript
-// Bad: endpoint literal in a spec
-await apiRequest({ method: 'GET', url: '/products', baseUrl: process.env.API_URL });
+// Bad: route literal in a page object or spec
+await page.goto('/clientes/nuevo');
 
 // Bad: reusable UI message literal in a test
-await expect(page.getByText('Successfully logged in')).toBeVisible();
+await expect(page.getByText('Guardado')).toBeVisible();
 
 // Bad: credential in enum
 export enum Users {
@@ -140,4 +107,4 @@ export enum InvalidEmails {
 - `refactor-values` — safely changing existing enum keys or values
 - `data-strategy` — factories and static test data
 - `config` — environment variables and configuration
-- `type-safety` — consuming enum values in schemas when needed
+- `type-safety` — strict typing in the suite

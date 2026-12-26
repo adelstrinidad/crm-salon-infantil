@@ -2,8 +2,8 @@
 name: data-strategy
 description: >
   Teaches where test data belongs in this Playwright scaffold: Faker factories
-  for dynamic happy-path payloads, test-data/static/util arrays for universal
-  invalid types, test-data/static/{area} files for domain-specific invalid or
+  for dynamic happy-path payloads, test-data/static/util files for invalid values
+  shared across areas, test-data/static/{area} files for domain-specific invalid or
   boundary sets, and inline values only for one-test-only boundaries. Use when
   creating factories, static test data, data-driven tests, or removing
   hardcoded test content.
@@ -13,18 +13,16 @@ description: >
 
 ## Context
 
-`CLAUDE.md` defines the data sources of truth:
+`e2e/CLAUDE.md` defines the data sources of truth (paths are relative to `e2e/`):
 
 1. Dynamic happy-path data lives in `test-data/factories/{area}/`.
-2. Universal invalid type arrays live in
-   `test-data/static/util/invalid-values.ts`.
+2. Invalid values shared across areas live in `test-data/static/util/*.ts`.
 3. Domain-specific invalid or boundary sets live in
    `test-data/static/{area}/*.ts`.
 4. One-test-only boundary values may stay inline in the spec.
 
 This skill owns data placement and factory/static-data shape. Spec structure is
-owned by `test-standards`; API coverage and validation are owned by
-`api-testing`; enum values are owned by `enums`.
+owned by `test-standards`; enum values are owned by `enums`.
 
 ---
 
@@ -35,7 +33,7 @@ owned by `test-standards`; API coverage and validation are owned by
 - Never store static test data as JSON. Use `.ts` files with `as const` exports.
 - Never invent externally constrained IDs. Fetch them in setup or pass them into
   the factory as references.
-- Never move endpoint paths, route paths, UI messages, roles, or storage-state
+- Never move route paths, UI messages, roles, or storage-state
   paths into test data. Those belong in `enums/**`.
 
 ---
@@ -49,7 +47,7 @@ test-data/
 │       └── [name].factory.ts
 └── static/
     ├── util/
-    │   └── invalid-values.ts
+    │   └── money.ts
     └── {area}/
         └── [name].ts
 ```
@@ -61,47 +59,30 @@ creating or importing files.
 
 ## Factory Pattern
 
-Factories generate valid happy-path payloads and validate their output against
-the relevant request schema.
+Factories generate valid happy-path form data, typed with the form type that the
+page object exports. Names carry a unique token, because specs in a run share one
+database.
 
 ```typescript
-// test-data/factories/{area}/product.factory.ts
-import { faker } from '@faker-js/faker';
-import {
-    ProductRequest,
-    ProductRequestSchema,
-} from '../../../fixtures/api/schemas/app/productSchema';
+// test-data/factories/clientes/client.factory.ts
+import { faker } from "@faker-js/faker";
+import type { ClienteFormData } from "../../../pages/clientes/cliente-form.page";
 
-export interface ProductFactoryRefs {
-    brand_id: string;
-    category_id: string;
-    product_image_id: string;
+export function generateClient(overrides?: Partial<ClienteFormData>): ClienteFormData {
+  const token = `${Date.now()}${faker.number.int({ min: 100, max: 999 })}`;
+  return {
+    name: `E2E ${faker.person.lastName()} ${token}`,
+    phone: faker.phone.number(),
+    email: faker.internet.email().toLowerCase(),
+    ...overrides,
+  };
 }
-
-export const generateProduct = (
-    refs: ProductFactoryRefs,
-    overrides?: Partial<ProductRequest>
-): ProductRequest => {
-    const defaults: ProductRequest = {
-        name: faker.commerce.productName(),
-        description: faker.commerce.productDescription(),
-        price: Number(faker.commerce.price({ min: 1, max: 999, dec: 2 })),
-        category_id: refs.category_id,
-        brand_id: refs.brand_id,
-        product_image_id: refs.product_image_id,
-        is_location_offer: false,
-        is_rental: false,
-        co2_rating: faker.helpers.arrayElement(['A', 'B', 'C', 'D', 'E']),
-    };
-
-    return ProductRequestSchema.parse({ ...defaults, ...overrides });
-};
 ```
 
 Use overrides for scenario-specific values:
 
 ```typescript
-const payload = generateProduct(refs, { is_rental: true });
+const client = generateClient({ email: undefined });
 ```
 
 ---
@@ -112,27 +93,15 @@ Use static data for invalid and boundary sets that are intentionally curated and
 reused by tests.
 
 ```typescript
-// test-data/static/app/invalidCredentials.ts
-export const INVALID_EMAILS = [
-    '',
-    'plaintext',
-    'missing-at-sign.com',
-] as const;
-
-export const INVALID_LOGIN_ATTEMPTS = [
-    {
-        description: 'invalid email format with valid password',
-        email: 'invalid-email',
-        password: 'ValidPassword123!',
-    },
-] as const;
+// test-data/static/util/money.ts
+export const InvalidMoney = {
+  TOO_MANY_DECIMALS: { value: "1.234", message: "Monto inválido (hasta 2 decimales)" },
+  NEGATIVE: { value: "-5", message: "No puede ser negativo" },
+  ZERO: { value: "0", message: "Debe ser mayor a 0" },
+} as const;
 ```
 
-Universal type mismatch values should reuse the shared util arrays:
-
-```typescript
-import { INVALID_STRING_VALUES } from '../../../test-data/static/util/invalid-values';
-```
+Pair each invalid value with the message the form shows for it.
 
 ---
 
@@ -143,7 +112,7 @@ assertion.
 
 ```typescript
 const tooLongName = 'A'.repeat(256);
-const payload = generateProduct(refs, { name: tooLongName });
+const client = generateClient({ name: tooLongName });
 ```
 
 If the same invalid value or boundary appears in multiple files, move it to
@@ -157,11 +126,12 @@ If the same invalid value or boundary appears in multiple files, move it to
 |---|---|
 | Valid random names, emails, payload fields | `test-data/factories/{area}/` |
 | Valid payload with one scenario override | Factory call with `overrides` |
-| Universal invalid type cases | `test-data/static/util/invalid-values.ts` |
+| Invalid values shared across areas | `test-data/static/util/*.ts` |
 | Domain-specific invalid credentials, malformed IDs, boundary sets | `test-data/static/{area}/*.ts` |
 | One-test-only boundary | Inline in the spec |
-| Endpoint, route, message, role, storage path | `enums/**` |
-| URL, credential, token | `process.env.*` declared in `env/` |
+| Route, message, role, storage path | `enums/**` |
+| Credentials | `.env.e2e`, read by `config/credentials.ts` |
+| Event start/end | `uniqueSlot()` from `helpers/util/slot.ts` |
 
 ---
 
@@ -169,16 +139,16 @@ If the same invalid value or boundary appears in multiple files, move it to
 
 ```typescript
 // Bad: hardcoded happy-path data in a spec
-const payload = { name: 'Test Product', price: 29.99 };
+const client = { name: 'Cliente de prueba', phone: '1234' };
 
 // Bad: random data outside a factory
 const email = `${Math.random()}@example.com`;
 
 // Bad: static data in JSON
-// test-data/static/app/invalidCredentials.json
+// test-data/static/util/money.json
 
-// Bad: route or endpoint treated as test data
-export const LOGIN_ENDPOINT = '/users/login';
+// Bad: route treated as test data
+export const LOGIN_PATH = '/login';
 ```
 
 ---
@@ -186,7 +156,6 @@ export const LOGIN_ENDPOINT = '/users/login';
 ## Related Skills
 
 - `test-standards` — how data-driven tests are structured
-- `api-testing` — how API tests consume factories/static arrays
-- `type-safety` — schema-derived factory types
-- `enums` — endpoint, route, message, role, and storage constants
+- `type-safety` — typing factories
+- `enums` — route, message, role, and storage constants
 - `refactor-values` — migrating existing hardcoded values safely

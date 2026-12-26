@@ -50,16 +50,16 @@
 
 ## Claude-Specific Features
 
-### Sub-Agent Delegation (Task Tool)
+### Sub-Agent Delegation
 Agents in `.claude/agents/.ai/*.md`:
 - **architecture-agent** (opus) - Plan and write ADRs, diagrams, trade-offs
 - **documentation-agent** (haiku) - Write API docs, guides
 - **verification-agent** (sonnet) - Post-impl verification, bug reports with fixes
 
-**Orchestration**:
-- **PARALLEL** (single message, multiple Tasks): Analysis+Documentation, verify+other (read-only)
-- **SEQUENTIAL** (wait): Architecture→Dev→Verify→Docs
-- **DIRECT** (no agent): <50 lines, configs, quick fixes, <2min tasks
+Each subagent re-reads the code it needs, so delegate rarely: only for large, independent
+pieces such as a wide multi-file investigation. Do implementation phases, small lookups,
+and verification in the main session. Brief a subagent fully the first time, and don't
+redo its work once it reports back.
 
 ### Code References
 When referencing code, use `file_path:line_number` format:
