@@ -2,14 +2,19 @@ import { prisma } from "@/lib/prisma";
 import { summarizeMovements, NOT_ANNULLED_WHERE } from "@/lib/finanzas/balance";
 import type { EventState } from "@/lib/events/schema";
 import { computeEventFinancials } from "@/lib/events/financials";
+import { OWING_STATES } from "@/lib/events/paymentStatus";
 
 type EventFilter = { from: Date; to: Date; state?: EventState };
 
-async function fetchEventsWithLines({ from, to, state }: EventFilter) {
+// Events the balance adds up. A quote isn't sold and a suspended event was
+// cancelled, so neither is income — unless the user filters by that state.
+const balanceStates = (state?: EventState): EventState[] => (state ? [state] : [...OWING_STATES]);
+
+async function fetchEventsWithLines({ from, to, states }: { from: Date; to: Date; states?: EventState[] }) {
   return prisma.event.findMany({
     where: {
       startAt: { gte: from, lte: to },
-      ...(state ? { state } : {}),
+      ...(states ? { state: { in: states } } : {}),
     },
     include: {
       services: { include: { service: true } },
@@ -22,8 +27,8 @@ async function fetchEventsWithLines({ from, to, state }: EventFilter) {
 }
 
 // Grouped by event type — mirrors Bonete's balance table
-export async function getEventGroupedByType(filter: EventFilter) {
-  const events = await fetchEventsWithLines(filter);
+export async function getEventGroupedByType({ from, to, state }: EventFilter) {
+  const events = await fetchEventsWithLines({ from, to, states: balanceStates(state) });
 
   const map = new Map<string, {
     count: number;
@@ -58,25 +63,31 @@ export async function getEventGroupedByType(filter: EventFilter) {
   return Array.from(map.entries()).map(([eventType, data]) => ({ eventType, ...data }));
 }
 
-// Per-event table
-export async function getEventPerformanceReport(filter: EventFilter) {
-  const events = await fetchEventsWithLines(filter);
+// Per-event table — lists every state, each row shows its own
+export async function getEventPerformanceReport({ from, to, state }: EventFilter) {
+  const events = await fetchEventsWithLines({ from, to, states: state ? [state] : undefined });
   return events.map((e) => ({ id: e.id, name: e.name, eventType: e.eventType, clientName: e.clientName, startAt: e.startAt, state: e.state, totalPrice: e.totalPrice, ...computeEventFinancials(e) }));
 }
 
 // Summary cards
 export async function getBalanceSummaryCards(from: Date, to: Date, state?: EventState) {
+  // Payments for lines of a sold event settle a cost that event already carries.
+  // Paying for a quote or a cancelled event is real money out that no counted
+  // event covers, so it stays an expense.
+  const costAlreadyInEvent = {
+    event: { state: { in: [...OWING_STATES, ...balanceStates(state)] } },
+  };
   const [events, movements] = await Promise.all([
-    fetchEventsWithLines({ from, to, state }),
+    fetchEventsWithLines({ from, to, states: balanceStates(state) }),
     // An annulled movement and its compensation cancel out — neither is a cost.
-    // Paying a prestador or staff line settles a cost the event already carries,
-    // so that EGRESO is not another expense.
     prisma.movement.findMany({
       where: {
         AND: [{ date: { gte: from, lte: to } }, NOT_ANNULLED_WHERE],
-        providerPayment: { is: null },
-        servicePayment: { is: null },
-        staffPayment: { is: null },
+        NOT: [
+          { providerPayment: { is: costAlreadyInEvent } },
+          { servicePayment: { is: costAlreadyInEvent } },
+          { staffPayment: { is: costAlreadyInEvent } },
+        ],
       },
       include: { account: true },
     }),

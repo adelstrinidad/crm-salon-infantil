@@ -92,7 +92,7 @@ export default async function ReportesPage({ searchParams }: Props) {
         {grouped.length === 0 ? (
           <EmptyState
             icon={BarChart3}
-            title="Sin eventos en el período"
+            title={stateFilter ? "Sin eventos en el período" : "Sin eventos confirmados en el período"}
             description="Ajustá el rango de fechas o el estado para ver el balance por tipo."
             className="py-8"
           />

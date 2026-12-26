@@ -18,5 +18,6 @@ expected strings with `helpers/util/money.ts`, never hardcode `$10.000`.
 | 5 | Movements-not-tied-to-event section lists an independent movement | `@regression` | ☐ todo |
 | 6 | Empty period shows "Sin eventos en el período." empty state | `@regression` | ☐ todo |
 | 7 | Paying a prestador leaves "Otros egresos" and "Balance total" unchanged | `@e2e` | ✅ automated |
+| 8 | Quotes and cancelled events do not add to "Ingresos eventos" | `@e2e` | ✅ automated |
 
 **Out of scope:** API-level validation (no REST API — server-rendered page only).
