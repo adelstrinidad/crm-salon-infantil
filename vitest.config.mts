@@ -1,6 +1,5 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-import path from "node:path";
 
 // Two test projects:
 //   unit        — pure functions & schemas, no database. Fast, the default.
@@ -10,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "."),
+      "@": import.meta.dirname,
     },
   },
   test: {

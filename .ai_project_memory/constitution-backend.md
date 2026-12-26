@@ -131,7 +131,7 @@ Roadmap domains (add later): `invitations/`, `inventory/`, `furniture/`, `sales/
 **Tests are part of the feature, written before push** — see Constitution §4.1
 (Definition of Done). New calc → unit test; new service/query → integration test.
 
-### Two layers (vitest projects, configured in `vitest.config.ts`)
+### Two layers (vitest projects, configured in `vitest.config.mts`)
 
 - **`unit`** — pure functions & Zod schemas, no DB. Files: `lib/**/*.test.ts`,
   `tests/unit/**`. Run `npm run test:unit`. Put the calc helper next to its test
