@@ -8,8 +8,9 @@
 // - Cobro de consumos: the lines it settled go back to pending, so the bill can
 //   be charged again.
 import { prisma } from "@/lib/prisma";
-import { postReversal, type ReversalInput, type SettleResult } from "@/lib/pagos/pagosService";
+import { ALREADY_REVERSED, postReversal, type ReversalInput, type SettleResult } from "@/lib/pagos/pagosService";
 import { resolveStateAfterReversal } from "@/lib/events/paymentState";
+import { cobradoOf, lockEvent } from "@/lib/events/eventService";
 import type { AuditActors } from "@/lib/audit/actors";
 
 export type CobroKind = "cobro" | "consumo";
@@ -47,7 +48,7 @@ export async function reverseCobro(
       return { ok: false, error: "No se encuentran los consumos que pagó este cobro" };
     }
     const payer = movement.consumoLines[0].payerLabel ?? event.clientName;
-    await postReversal({
+    const reversed = await postReversal({
       kind: "consumo",
       movement,
       compensatingType: "EGRESO",
@@ -65,17 +66,10 @@ export async function reverseCobro(
           data: { paid: false, paidAt: null, paidMovementId: null },
         }),
     });
-    return { ok: true, eventId: event.id };
+    return reversed ? { ok: true, eventId: event.id } : ALREADY_REVERSED;
   }
 
-  // What stays collected once this cobro is gone decides the event's state.
-  const others = await prisma.movement.aggregate({
-    where: { eventId: event.id, type: "INGRESO", kind: null, reversedAt: null, id: { not: movement.id } },
-    _sum: { amount: true },
-  });
-  const newState = resolveStateAfterReversal(event.state, others._sum.amount ?? 0, event.totalPrice);
-
-  await postReversal({
+  const reversed = await postReversal({
     kind: "cobro",
     movement,
     compensatingType: "EGRESO",
@@ -87,8 +81,17 @@ export async function reverseCobro(
     originalPaidAt: movement.date,
     reversal,
     actors,
-    clearLine: (tx) =>
-      newState ? tx.event.update({ where: { id: event.id }, data: { state: newState } }) : Promise.resolve(),
+    clearLine: async (tx) => {
+      // What stays collected decides the event's state. Read in here, with this
+      // cobro already flagged, so another payment can't slip in between.
+      const current = await lockEvent(tx, event.id);
+      const newState = resolveStateAfterReversal(
+        current.state,
+        await cobradoOf(tx, event.id),
+        current.totalPrice,
+      );
+      if (newState) await tx.event.update({ where: { id: event.id }, data: { state: newState } });
+    },
   });
-  return { ok: true, eventId: event.id };
+  return reversed ? { ok: true, eventId: event.id } : ALREADY_REVERSED;
 }

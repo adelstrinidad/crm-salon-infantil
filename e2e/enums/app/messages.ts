@@ -34,6 +34,7 @@ export enum Messages {
   PAYMENT_PENDING = "Pendiente",
   PAYMENT_PAID = "Pagado",
   PAYMENT_DELETED = "Eliminado",
+  PAID_LINE_LOCKED = "Ya está pagado: anulá el pago antes de cambiarlo o quitarlo",
   // Compra settlement badge (feminine: "la compra")
   COMPRA_PAID = "Pagada",
   STAFF_NEEDS_HOURS = "Registrá las horas",

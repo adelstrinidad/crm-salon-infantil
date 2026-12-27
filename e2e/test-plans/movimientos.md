@@ -15,7 +15,7 @@
 | 1 | Create an Ingreso movement → findable in list | `@smoke` | ✅ automated |
 | 2 | Reject submission when account is empty (stays on form) | `@regression` | ✅ automated |
 | 3 | Create an Egreso → shows with loss tone / − sign | `@regression` | ☐ todo |
-| 4 | Create a Transferencia (origin + destination accounts) | `@regression` | ☐ todo |
+| 4 | Transferencia: refused without a destination or to the same account; saved to another account | `@regression` | ✅ automated |
 | 5 | Filter list by Cuenta and by Tipo | `@regression` | ☐ todo |
 | 6 | Edit a movement → changes persist | `@regression` | ☐ todo |
 | 7 | Delete a movement → removed from list | `@destructive` | ☐ todo |

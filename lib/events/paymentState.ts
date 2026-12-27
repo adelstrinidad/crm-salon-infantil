@@ -49,3 +49,16 @@ export function resolveStateAfterReversal(
     totalPrice > 0 && cobrado >= totalPrice ? "PAGADO" : cobrado > 0 ? "SENADO" : "RESERVADO";
   return target === current ? null : target;
 }
+
+// After the event's price changes: the state payments set must match what was
+// collected against the new price. With nothing collected the state was chosen
+// by hand and stays. Returns the new state, or null for no change.
+export function resolveStateAfterPriceChange(
+  current: EventState,
+  cobrado: number,
+  totalPrice: number
+): EventState | null {
+  if (cobrado <= 0) return null;
+  if (current === "PAGADO" && cobrado < totalPrice) return "SENADO";
+  return resolvePaidState(current, cobrado, totalPrice);
+}

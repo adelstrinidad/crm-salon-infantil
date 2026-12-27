@@ -96,7 +96,8 @@ export default async function PagosPrestadoresPage({ searchParams }: Props) {
       eventName: r.event.name,
       eventStartAt: r.event.startAt,
       createdAt: r.createdAt,
-      amount: r.service.cost * r.qty,
+      // What was actually paid; the catalog cost may have changed since.
+      amount: r.paidMovement?.amount ?? r.service.cost * r.qty,
       paid: r.paid,
       paidAt: r.paidAt,
       removed: false,

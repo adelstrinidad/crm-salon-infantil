@@ -150,6 +150,15 @@ export function EventForm({
     lastSavedRef.current = JSON.stringify(getValues());
   }, [getValues]);
 
+  // The server can change the state on its own (a price change on a paid event
+  // makes it owe again). Take it, or the next autosave would write the old one.
+  const serverState = defaultValues?.state;
+  useEffect(() => {
+    if (!autosave || !serverState || getValues("state") === serverState) return;
+    setValue("state", serverState);
+    lastSavedRef.current = JSON.stringify({ ...JSON.parse(lastSavedRef.current), state: serverState });
+  }, [autosave, serverState, getValues, setValue]);
+
   const commitField = useCallback(() => {
     if (!autosave) return;
     void handleSubmit(async (values) => {

@@ -104,7 +104,8 @@ export async function removeConsumo(
         ...actorColumns(actors),
       },
     });
-    await tx.eventConsumo.delete({ where: { id: consumoId } });
+    const { count } = await tx.eventConsumo.deleteMany({ where: { id: consumoId, paid: false } });
+    if (count === 0) throw new Error("La línea ya fue cobrada o anulada");
     // Reverse the original deduction in both cases so per-kind totals stay
     // truthful; for merma, immediately re-deduct under the right kind.
     await applyStockMovement(tx, {
@@ -178,10 +179,15 @@ async function settleConsumoLines(
         eventId,
       },
     });
-    await tx.eventConsumo.updateMany({
-      where: { id: { in: pending.map((l) => l.id) } },
+    // Only if every line is still there and unpaid; otherwise the total above
+    // is stale and nothing may be charged.
+    const { count } = await tx.eventConsumo.updateMany({
+      where: { id: { in: pending.map((l) => l.id) }, paid: false },
       data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
     });
+    if (count !== pending.length) {
+      throw new Error("Los consumos cambiaron mientras se cobraban. Revisá la cuenta y volvé a intentar.");
+    }
     return created;
   });
   return { movement, total };

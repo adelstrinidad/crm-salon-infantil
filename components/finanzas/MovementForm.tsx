@@ -137,6 +137,7 @@ export function MovementForm({
                 </SelectContent>
               </Select>
             </div>
+            {errors.toAccountId && <p className="text-sm text-destructive">{errors.toAccountId.message}</p>}
           </div>
         )}
       </div>

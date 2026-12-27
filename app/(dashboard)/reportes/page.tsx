@@ -106,7 +106,8 @@ export default async function ReportesPage({ searchParams }: Props) {
                     <th className="px-4 py-3 text-center">Cantidad</th>
                     <th className="px-4 py-3 text-right">I. servicios</th>
                     <th className="px-4 py-3 text-right">E. servicios</th>
-                    <th className="px-4 py-3 text-right">E. empleados</th>
+                    <th className="px-4 py-3 text-right">E. prestadores</th>
+                    <th className="px-4 py-3 text-right">E. personal</th>
                     <th className="px-4 py-3 text-right">Serv. bonif.</th>
                     <th className="px-4 py-3 text-right font-semibold">Ganancia</th>
                   </tr>
@@ -119,6 +120,7 @@ export default async function ReportesPage({ searchParams }: Props) {
                       <td className="px-4 py-2 text-right">{fmt(r.servicePrice)}</td>
                       <td className="px-4 py-2 text-right text-loss">{fmt(r.serviceCost)}</td>
                       <td className="px-4 py-2 text-right text-loss">{fmt(r.providerCost)}</td>
+                      <td className="px-4 py-2 text-right text-loss">{fmt(r.staffCost)}</td>
                       <td className="px-4 py-2 text-right text-accent">
                         {r.totalBonificado > 0 ? fmt(r.totalBonificado) : "—"}
                       </td>
@@ -135,6 +137,7 @@ export default async function ReportesPage({ searchParams }: Props) {
                     <td className="px-4 py-2 text-right">{fmt(grouped.reduce((s, r) => s + r.servicePrice, 0))}</td>
                     <td className="px-4 py-2 text-right text-loss">{fmt(grouped.reduce((s, r) => s + r.serviceCost, 0))}</td>
                     <td className="px-4 py-2 text-right text-loss">{fmt(grouped.reduce((s, r) => s + r.providerCost, 0))}</td>
+                    <td className="px-4 py-2 text-right text-loss">{fmt(grouped.reduce((s, r) => s + r.staffCost, 0))}</td>
                     <td className="px-4 py-2 text-right text-accent">{fmt(grouped.reduce((s, r) => s + r.totalBonificado, 0))}</td>
                     <td className={cn("px-4 py-2 text-right font-semibold", moneyToneClass(signTone(totalProfit)))}>
                       {fmt(totalProfit)}

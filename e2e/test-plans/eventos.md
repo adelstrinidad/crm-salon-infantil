@@ -24,5 +24,7 @@ RESERVADO events can't overlap → always use `uniqueSlot()`.
 | 12 | Closed event with a partial cobro: detail shows "Cerrado" + "Saldo $X"; the list's "Cobro: Con saldo pendiente" filter finds it with the same badge; after collecting the rest it reads "Pagado" and drops out of the filter | `@e2e` | ✅ automated |
 | 13 | Calendar chip of a running/closed event that still owes shows the "Saldo $X" marker, and a started/past event missing hours shows the "Falta registro de horas" marker (key next to the legend) | `@regression` | ☐ todo (rules covered by unit tests of paymentStatus / hoursPending; checked manually with a layout probe) |
 | 14 | Closed event finalized without hours: the list's "Personal: Falta registro de horas" filter finds it (Cerrado + Falta registro); after logging the hours it drops out | `@e2e` | ✅ automated |
+| 15 | A paid prestador line can't be removed until its payment is annulled; the edit page says why | `@e2e` | ✅ automated |
+| 16 | Adding a service to a fully paid event takes it back to Señado, and a later autosave keeps it | `@e2e` | ✅ automated |
 
 **Out of scope:** API-level (server actions only).

@@ -15,8 +15,13 @@ export async function applyStockMovement(
 ) {
   const insumo = await tx.insumo.findUnique({ where: { id: args.insumoId } });
   if (!insumo) throw new Error("Insumo no encontrado");
-  const next = insumo.stockQty + args.delta;
-  if (next < 0) {
+  // Checked and moved in one write, so two simultaneous changes both count and
+  // together can't take more than there is.
+  const { count } = await tx.insumo.updateMany({
+    where: { id: args.insumoId, stockQty: { gte: -args.delta } },
+    data: { stockQty: { increment: args.delta } },
+  });
+  if (count === 0) {
     throw new Error(`Stock insuficiente: ${insumo.name} tiene ${insumo.stockQty}`);
   }
   await tx.stockMovement.create({
@@ -27,10 +32,6 @@ export async function applyStockMovement(
       reason: args.reason ?? null,
       compraId: args.compraId ?? null,
     },
-  });
-  await tx.insumo.update({
-    where: { id: args.insumoId },
-    data: { stockQty: next },
   });
 }
 

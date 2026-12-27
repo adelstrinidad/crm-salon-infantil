@@ -70,6 +70,18 @@ export const movementFormInputSchema = z
   .superRefine((d, ctx) => {
     const issue = movementAmountIssue(d.type, d.amount);
     if (issue) ctx.addIssue({ code: "custom", message: issue, path: ["amount"] });
+    // Without a different destination, a transfer would make the money vanish.
+    if (d.type === MovementType.TRANSFERENCIA) {
+      if (!d.toAccountId) {
+        ctx.addIssue({ code: "custom", message: "Elegí la cuenta destino", path: ["toAccountId"] });
+      } else if (d.toAccountId === d.accountId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "La cuenta destino debe ser distinta de la de origen",
+          path: ["toAccountId"],
+        });
+      }
+    }
   });
 
 function movementAmountIssue(type: MovementType, amount: string): string | null {
@@ -89,7 +101,9 @@ export const movementSchema = movementFormInputSchema.transform((d) => ({
   ...d,
   amount: parsePesosToCents(d.amount),
   date: parseDateInput(d.date),
-  toAccountId: d.toAccountId || undefined,
+  // Only a transfer has a destination. The form keeps a hidden one when the type
+  // changes; saving it would credit a second account. null clears it on edit.
+  toAccountId: d.type === MovementType.TRANSFERENCIA ? d.toAccountId : null,
   eventId: d.eventId || undefined,
 }));
 export type MovementFormValues = z.output<typeof movementSchema>;

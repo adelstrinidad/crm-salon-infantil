@@ -35,6 +35,7 @@ export function EventServicePicker({ eventId, lines, available, showCosts = true
   const [selectedId, setSelectedId] = useState("");
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { run: autosaveRun } = useAutosave();
 
   const attachedIds = new Set(lines.map((l) => l.serviceId));
@@ -43,15 +44,19 @@ export function EventServicePicker({ eventId, lines, available, showCosts = true
   async function handleAdd() {
     if (!selectedId) return;
     setBusy(true);
-    await autosaveRun(() => addServiceAction(eventId, selectedId, qty));
-    setSelectedId("");
-    setQty(1);
+    const res = await autosaveRun(() => addServiceAction(eventId, selectedId, qty));
+    setError(res.ok ? null : (res.error ?? "Error"));
+    if (res.ok) {
+      setSelectedId("");
+      setQty(1);
+    }
     setBusy(false);
   }
 
   async function handleRemove(serviceId: string) {
     setBusy(true);
-    await autosaveRun(() => removeServiceAction(eventId, serviceId));
+    const res = await autosaveRun(() => removeServiceAction(eventId, serviceId));
+    setError(res.ok ? null : (res.error ?? "Error"));
     setBusy(false);
   }
 
@@ -61,6 +66,8 @@ export function EventServicePicker({ eventId, lines, available, showCosts = true
   return (
     <div className="space-y-4">
       <SectionTitle>Servicios del evento</SectionTitle>
+
+      {error && <p className="text-sm text-destructive font-medium">{error}</p>}
 
       {lines.length > 0 ? (
         <table className="w-full text-sm mb-2 border border-border">

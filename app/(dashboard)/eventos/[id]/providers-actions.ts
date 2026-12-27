@@ -8,6 +8,7 @@ import {
 } from "@/lib/events/eventProviderLines";
 import { requirePermission } from "@/lib/auth/session";
 import { canRole } from "@/lib/auth/permissions";
+import { lineResult } from "./lineResult";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -37,9 +38,9 @@ export async function addProviderAction(
     const err = validateCost(ownCost);
     if (err) return { ok: false, error: err };
   }
-  await addProviderToEvent(eventId, providerId, ownCost);
-  revalidateEvent(eventId);
-  return { ok: true };
+  const result = await lineResult(() => addProviderToEvent(eventId, providerId, ownCost));
+  if (result.ok) revalidateEvent(eventId);
+  return result;
 }
 
 // Update the explicit per-event cost of an already-attached provider.
@@ -51,14 +52,14 @@ export async function setProviderCostAction(
   await requirePermission("evento.costoPrestador");
   const err = validateCost(cost);
   if (err) return { ok: false, error: err };
-  await setProviderCost(eventId, providerId, cost);
-  revalidateEvent(eventId);
-  return { ok: true };
+  const result = await lineResult(() => setProviderCost(eventId, providerId, cost));
+  if (result.ok) revalidateEvent(eventId);
+  return result;
 }
 
 export async function removeProviderAction(eventId: string, providerId: string): Promise<ActionResult> {
   const user = await requirePermission("evento.lineas");
-  await removeProviderFromEvent(eventId, providerId, user);
-  revalidateEvent(eventId);
-  return { ok: true };
+  const result = await lineResult(() => removeProviderFromEvent(eventId, providerId, user));
+  if (result.ok) revalidateEvent(eventId);
+  return result;
 }

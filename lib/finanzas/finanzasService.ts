@@ -134,7 +134,7 @@ export async function getAccountsWithBalance() {
     orderBy: { name: "asc" },
     // `movements` = outbound (this account as source); `inbound` = transfers
     // received (this account as toAccountId). Both feed the balance.
-    include: { movements: true, inbound: true },
+    include: { movements: true, inbound: { where: { type: "TRANSFERENCIA" } } },
   });
 
   return accounts.map((acc) => ({

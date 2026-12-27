@@ -32,6 +32,7 @@ export function EventBonificadoPicker({ eventId, lines, available }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { run: autosaveRun } = useAutosave();
 
   const attachedIds = new Set(lines.map((l) => l.serviceId));
@@ -41,9 +42,12 @@ export function EventBonificadoPicker({ eventId, lines, available }: Props) {
   async function handleAdd() {
     if (!selectedId) return;
     setBusy(true);
-    await autosaveRun(() => addBonificadoAction(eventId, selectedId, qty));
-    setSelectedId("");
-    setQty(1);
+    const res = await autosaveRun(() => addBonificadoAction(eventId, selectedId, qty));
+    setError(res.ok ? null : (res.error ?? "Error"));
+    if (res.ok) {
+      setSelectedId("");
+      setQty(1);
+    }
     setBusy(false);
   }
 
@@ -57,6 +61,8 @@ export function EventBonificadoPicker({ eventId, lines, available }: Props) {
     <div className="space-y-4">
       <SectionTitle>Bonificados</SectionTitle>
       <p className="text-sm text-muted-foreground">Servicios entregados de forma gratuita al cliente.</p>
+
+      {error && <p className="text-sm text-destructive font-medium">{error}</p>}
 
       {lines.length > 0 ? (
         <table className="w-full text-sm mb-2 border border-border">
