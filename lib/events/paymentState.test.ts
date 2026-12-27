@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolvePaidState, resolveStateAfterReversal } from "./paymentState";
+import { resolvePaidState, resolveStateAfterReversal, resolveStateAfterPriceChange } from "./paymentState";
 
 // Auto state-advance when a payment is recorded. Amounts in cents.
 describe("resolvePaidState", () => {
@@ -62,6 +62,35 @@ describe("resolveStateAfterReversal", () => {
   it("never touches states payments don't set", () => {
     for (const state of ["EN_CURSO", "CERRADO", "SUSPENDIDO", "RESERVADO", "PRESUPUESTADO"] as const) {
       expect(resolveStateAfterReversal(state, 0, 100_00)).toBeNull();
+    }
+  });
+});
+
+describe("resolveStateAfterPriceChange", () => {
+  it("a paid event owes again when the price goes above what was collected", () => {
+    expect(resolveStateAfterPriceChange("PAGADO", 1000, 1500)).toBe("SENADO");
+    expect(resolveStateAfterPriceChange("PAGADO", 1000, 1001)).toBe("SENADO");
+  });
+
+  it("a deposit that now covers the price makes it paid", () => {
+    expect(resolveStateAfterPriceChange("SENADO", 1000, 1000)).toBe("PAGADO");
+    expect(resolveStateAfterPriceChange("SENADO", 1000, 800)).toBe("PAGADO");
+  });
+
+  it("no change while the state still matches", () => {
+    expect(resolveStateAfterPriceChange("PAGADO", 1000, 1000)).toBeNull();
+    expect(resolveStateAfterPriceChange("SENADO", 1000, 1001)).toBeNull();
+  });
+
+  it("keeps a state chosen by hand when nothing was collected", () => {
+    expect(resolveStateAfterPriceChange("PAGADO", 0, 1500)).toBeNull();
+    expect(resolveStateAfterPriceChange("RESERVADO", 0, 1500)).toBeNull();
+  });
+
+  it("never touches running, closed or suspended events", () => {
+    for (const state of ["EN_CURSO", "CERRADO", "SUSPENDIDO"] as const) {
+      expect(resolveStateAfterPriceChange(state, 1000, 1500)).toBeNull();
+      expect(resolveStateAfterPriceChange(state, 1000, 500)).toBeNull();
     }
   });
 });

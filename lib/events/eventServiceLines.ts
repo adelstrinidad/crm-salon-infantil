@@ -1,5 +1,6 @@
 // Manage EventService join records and compute financial summary.
 import { prisma } from "@/lib/prisma";
+import { assertUnpaid } from "./paidLine";
 import type { AuditPerson } from "@/lib/audit/actors";
 
 export async function getEventWithServices(id: string) {
@@ -15,8 +16,10 @@ export async function getEventWithServices(id: string) {
 }
 
 export async function addServiceToEvent(eventId: string, serviceId: string, qty = 1) {
+  const where = { eventId_serviceId: { eventId, serviceId } };
+  assertUnpaid(await prisma.eventService.findUnique({ where }));
   return prisma.eventService.upsert({
-    where: { eventId_serviceId: { eventId, serviceId } },
+    where,
     create: { eventId, serviceId, qty },
     update: { qty },
   });
@@ -31,6 +34,7 @@ export async function removeServiceFromEvent(eventId: string, serviceId: string,
     include: { service: true, event: { select: { name: true } } },
   });
   if (!row) return null;
+  assertUnpaid(row);
   const [, deleted] = await prisma.$transaction([
     prisma.removedEventLine.create({
       data: {
@@ -48,7 +52,7 @@ export async function removeServiceFromEvent(eventId: string, serviceId: string,
       },
     }),
     prisma.eventService.delete({
-      where: { eventId_serviceId: { eventId, serviceId } },
+      where: { eventId_serviceId: { eventId, serviceId }, paid: false },
     }),
   ]);
   return deleted;

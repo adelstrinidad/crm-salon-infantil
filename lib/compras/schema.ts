@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { parsePesosToCents } from "@/lib/money";
+import { pesosIssue } from "@/lib/validations/money";
 import { parseDateInput } from "@/lib/dates";
 
 // Two-layer schema (see other domain modules): the *input* schema validates the
@@ -18,7 +19,7 @@ const lineInputSchema = z.object({
   unitCost: z
     .string()
     .min(1, "Costo requerido")
-    .refine((v) => parsePesosToCents(v) > 0, "Costo inválido"),
+    .refine((v) => pesosIssue(v, { positive: true }) === null, "Costo inválido"),
 });
 
 // "Ya está pagada": the purchase was paid when it was bought, so it is recorded

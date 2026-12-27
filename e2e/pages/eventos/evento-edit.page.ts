@@ -18,6 +18,12 @@ export class EventoEditPage {
   get estadoSelect(): Locator {
     return this.page.getByRole("combobox", { name: "Estado", exact: true });
   }
+  get nameInput(): Locator {
+    return this.page.getByRole("textbox", { name: "Nombre del evento" });
+  }
+  get paidLineError(): Locator {
+    return this.page.getByText(Messages.PAID_LINE_LOCKED);
+  }
   get staffMissingFlag(): Locator {
     return this.page.getByText(Messages.STAFF_HOURS_MISSING);
   }
@@ -127,15 +133,35 @@ export class EventoEditPage {
   }
 
   /**
+   * The "Quitar" button of an attached provider, for when removal is refused.
+   * @param {string} providerName - Provider name identifying the row.
+   * @returns {Locator}
+   */
+  providerRemoveButton(providerName: string): Locator {
+    return this.page
+      .getByRole("row")
+      .filter({ hasText: providerName })
+      .getByRole("button", { name: "Quitar" });
+  }
+
+  /**
+   * Rename the event and wait for the autosave.
+   * @param {string} name - New event name.
+   * @returns {Promise<void>}
+   */
+  async rename(name: string): Promise<void> {
+    await this.nameInput.fill(name);
+    await this.nameInput.blur();
+    await expect(this.savedIndicator).toBeVisible();
+  }
+
+  /**
    * Remove an attached provider from the event (the row's "Quitar" button).
    * @param {string} providerName - Provider name identifying the row.
    * @returns {Promise<void>}
    */
   async removeProvider(providerName: string): Promise<void> {
-    const quitar = this.page
-      .getByRole("row")
-      .filter({ hasText: providerName })
-      .getByRole("button", { name: "Quitar" });
+    const quitar = this.providerRemoveButton(providerName);
     await quitar.click();
     // Wait for the attached-row to detach (removal committed + re-render). The
     // name reappears in the "Agregar prestador" dropdown, so don't assert on the

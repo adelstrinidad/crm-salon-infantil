@@ -69,8 +69,8 @@ describe("compraFormInputSchema (line fields)", () => {
     }
   });
 
-  it("flags a zero or negative cost on the unitCost field", () => {
-    for (const unitCost of ["0", "-1"]) {
+  it("flags a zero, negative or malformed cost on the unitCost field", () => {
+    for (const unitCost of ["0", "-1", "1.234", "12abc", "1e3"]) {
       expect(issuesFor({ insumoId: "i1", qty: "1", unitCost })).toContain("lines.0.unitCost: Costo inválido");
     }
   });

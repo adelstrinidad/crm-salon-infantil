@@ -64,7 +64,7 @@ describe("movementSchema (transform)", () => {
     const r = movementSchema.safeParse({ ...validInput, toAccountId: "", eventId: "" });
     expect(r.success).toBe(true);
     if (r.success) {
-      expect(r.data.toAccountId).toBeUndefined();
+      expect(r.data.toAccountId).toBeNull(); // null, so an edit clears it
       expect(r.data.eventId).toBeUndefined();
     }
   });
@@ -108,4 +108,34 @@ describe("movementFormInputSchema (amount)", () => {
     expect(amountError(MovementType.ARQUEO, "0")).toBe("No puede ser 0");
     expect(amountError(MovementType.ARQUEO, "")).toBe("Monto requerido");
   });
+});
+
+describe("movementSchema (transfer destination)", () => {
+  const transfer = { accountId: "a", type: "TRANSFERENCIA", amount: "100", date: "2026-06-01" };
+  const issues = (input: object) => {
+    const r = movementSchema.safeParse(input);
+    return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  };
+
+  it("requires a destination, or the money would vanish", () => {
+    expect(issues(transfer)).toEqual(["toAccountId: Elegí la cuenta destino"]);
+    expect(issues({ ...transfer, toAccountId: "" })).toEqual(["toAccountId: Elegí la cuenta destino"]);
+  });
+
+  it("refuses the source account as destination", () => {
+    expect(issues({ ...transfer, toAccountId: "a" })).toEqual([
+      "toAccountId: La cuenta destino debe ser distinta de la de origen",
+    ]);
+  });
+
+  it("keeps the destination of a valid transfer", () => {
+    expect(movementSchema.parse({ ...transfer, toAccountId: "b" }).toAccountId).toBe("b");
+  });
+
+  it.each(["INGRESO", "EGRESO", "ARQUEO", "INVERSION", "RETIRO"])(
+    "drops a leftover destination from a %s, or a second account would be credited",
+    (type) => {
+      expect(movementSchema.parse({ ...transfer, type, toAccountId: "b" }).toAccountId).toBeNull();
+    },
+  );
 });

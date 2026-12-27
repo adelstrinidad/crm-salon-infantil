@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { assertUnpaid } from "./paidLine";
 import type { AuditPerson } from "@/lib/audit/actors";
 
 export async function getEventWithAll(id: string) {
@@ -34,10 +35,12 @@ export async function addProviderToEvent(
   providerId: string,
   cost?: number,
 ) {
+  const where = { eventId_providerId: { eventId, providerId } };
+  assertUnpaid(await prisma.eventProvider.findUnique({ where }));
   const resolvedCost =
     cost ?? (await prisma.provider.findUniqueOrThrow({ where: { id: providerId } })).cost;
   return prisma.eventProvider.upsert({
-    where: { eventId_providerId: { eventId, providerId } },
+    where,
     create: { eventId, providerId, cost: resolvedCost },
     update: { cost: resolvedCost },
   });
@@ -45,10 +48,9 @@ export async function addProviderToEvent(
 
 // Update the explicit per-event cost of an already-attached provider.
 export async function setProviderCost(eventId: string, providerId: string, cost: number) {
-  return prisma.eventProvider.update({
-    where: { eventId_providerId: { eventId, providerId } },
-    data: { cost },
-  });
+  const where = { eventId_providerId: { eventId, providerId } };
+  assertUnpaid(await prisma.eventProvider.findUnique({ where }));
+  return prisma.eventProvider.update({ where: { ...where, paid: false }, data: { cost } });
 }
 
 // Remove a provider from an event. Snapshots the line into the RemovedEventLine
@@ -61,6 +63,7 @@ export async function removeProviderFromEvent(eventId: string, providerId: strin
     include: { provider: true, event: { select: { name: true } } },
   });
   if (!row) return null;
+  assertUnpaid(row);
   const [, deleted] = await prisma.$transaction([
     prisma.removedEventLine.create({
       data: {
@@ -78,7 +81,7 @@ export async function removeProviderFromEvent(eventId: string, providerId: strin
       },
     }),
     prisma.eventProvider.delete({
-      where: { eventId_providerId: { eventId, providerId } },
+      where: { eventId_providerId: { eventId, providerId }, paid: false },
     }),
   ]);
   return deleted;

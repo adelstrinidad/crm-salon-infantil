@@ -7,7 +7,7 @@ import { HOURS_STATES, STARTED_STATES } from "./hoursPending";
 import type { CobroValues, EventFormValues, EventState } from "./schema";
 import { parseEventSort } from "./listFilters";
 import { computeEventFinancials } from "./financials";
-import { resolvePaidState } from "./paymentState";
+import { resolvePaidState, resolveStateAfterPriceChange } from "./paymentState";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { scopeConstraints, type EventScope } from "./visibility";
 
@@ -245,21 +245,37 @@ export async function deleteEvent(id: string) {
 // Call this after any change to an event's services or bonificados to keep the
 // stored totalPrice in sync (it backs Cobrado/Saldo, payment state, and reports).
 export async function recomputeEventTotalPrice(eventId: string): Promise<number> {
-  const lines = await prisma.event.findUniqueOrThrow({
-    where: { id: eventId },
-    include: {
-      services: { include: { service: true } },
-      bonificados: { include: { service: true } },
-    },
+  return prisma.$transaction(async (tx) => {
+    const event = await lockEvent(tx, eventId);
+    const [services, bonificados] = await Promise.all([
+      tx.eventService.findMany({ where: { eventId }, include: { service: true } }),
+      tx.eventBonificado.findMany({ where: { eventId }, include: { service: true } }),
+    ]);
+    const { subtotal } = computeEventFinancials({ services, providers: [], bonificados, staff: [] });
+    // A paid event whose price went up owes again (and the other way round).
+    const newState = resolveStateAfterPriceChange(event.state, await cobradoOf(tx, eventId), subtotal);
+    await tx.event.update({
+      where: { id: eventId },
+      data: { totalPrice: subtotal, ...(newState ? { state: newState } : {}) },
+    });
+    return subtotal;
   });
-  const { subtotal } = computeEventFinancials({
-    services: lines.services,
-    providers: [],
-    bonificados: lines.bonificados,
-    staff: [],
+}
+
+// First step of any transaction that derives an event's price or paid state:
+// writing the row makes simultaneous ones wait, so each sees the other's result.
+export async function lockEvent(tx: Prisma.TransactionClient, eventId: string) {
+  return tx.event.update({ where: { id: eventId }, data: { updatedAt: new Date() } });
+}
+
+// Live cobros against the event price. kind: null leaves out consumption-bill
+// payments — income, but never part of the price (it covers services only).
+export async function cobradoOf(tx: Prisma.TransactionClient, eventId: string): Promise<number> {
+  const { _sum } = await tx.movement.aggregate({
+    where: { eventId, type: "INGRESO", kind: null, reversedAt: null },
+    _sum: { amount: true },
   });
-  await prisma.event.update({ where: { id: eventId }, data: { totalPrice: subtotal } });
-  return subtotal;
+  return _sum.amount ?? 0;
 }
 
 export async function setEventState(id: string, state: EventState) {
@@ -284,36 +300,23 @@ export async function finalizeEvent(id: string) {
 // vice versa). The new state is decided from the already-collected INGRESO
 // total plus this payment (resolvePaidState — pure, never downgrades).
 export async function registrarCobro(eventId: string, data: CobroValues) {
-  const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
-
-  // Default a description so the movement isn't blank on the Movimientos list.
-  const description = data.description || `Cobro — ${event.name}`;
-
-  // kind: null excludes consumption-bill payments — they are income but never
-  // count against the event price (totalPrice covers services only).
-  const previo = await prisma.movement.aggregate({
-    where: { eventId, type: "INGRESO", kind: null, reversedAt: null },
-    _sum: { amount: true },
-  });
-  const cobrado = (previo._sum.amount ?? 0) + data.amount;
-  const newState = resolvePaidState(event.state, cobrado, event.totalPrice);
-
-  const [movement] = await prisma.$transaction([
-    prisma.movement.create({
+  return prisma.$transaction(async (tx) => {
+    const event = await lockEvent(tx, eventId);
+    const movement = await tx.movement.create({
       data: {
         accountId: data.accountId,
         type: "INGRESO",
         amount: data.amount,
-        description,
+        // Default a description so the movement isn't blank on the Movimientos list.
+        description: data.description || `Cobro — ${event.name}`,
         date: data.date,
         eventId,
       },
-    }),
-    ...(newState
-      ? [prisma.event.update({ where: { id: eventId }, data: { state: newState } })]
-      : []),
-  ]);
-  return { movement, newState };
+    });
+    const newState = resolvePaidState(event.state, await cobradoOf(tx, eventId), event.totalPrice);
+    if (newState) await tx.event.update({ where: { id: eventId }, data: { state: newState } });
+    return { movement, newState };
+  });
 }
 
 // Focused reschedule used by calendar drag-and-drop: only moves the time range,

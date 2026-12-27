@@ -41,6 +41,12 @@ export const eventSchema = eventFormInputSchema.transform((data) => ({
   endAt: new Date(data.endAt),
 }));
 
+// Units of a service or bonificado on an event: whole and at least one.
+export const lineQtySchema = z
+  .number({ error: "Cantidad inválida" })
+  .int("La cantidad debe ser un número entero")
+  .min(1, "La cantidad debe ser al menos 1");
+
 export type EventFormValues = z.output<typeof eventSchema>;
 
 // ── Cobro (event payment) input — validated at the Server Action boundary ─────

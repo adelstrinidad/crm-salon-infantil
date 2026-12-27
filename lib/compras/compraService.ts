@@ -5,7 +5,13 @@ import type { CompraValues } from "./schema";
 import { computeCompraTotal } from "./calc";
 import { parseCompraSort } from "./listFilters";
 import { applyStockMovement } from "@/lib/stock/stockService";
-import { postReversal, type ReversalInput } from "@/lib/pagos/pagosService";
+import {
+  ALREADY_REVERSED,
+  assertClaimed,
+  postReversal,
+  rejectIfAlreadyPaid,
+  type ReversalInput,
+} from "@/lib/pagos/pagosService";
 import type { AuditActors } from "@/lib/audit/actors";
 
 // Record a purchase. Atomically: create the Compra + its lines, and raise each
@@ -119,10 +125,14 @@ export async function deleteCompra(id: string) {
       throw new Error("No se puede eliminar una compra ya pagada");
     }
     for (const l of compra.lines) {
-      await tx.insumo.update({
-        where: { id: l.insumoId },
+      // Units already used can't be returned: that would leave negative stock.
+      const { count } = await tx.insumo.updateMany({
+        where: { id: l.insumoId, stockQty: { gte: l.qty } },
         data: { stockQty: { decrement: l.qty } },
       });
+      if (count === 0) {
+        throw new Error("No se puede eliminar: parte de lo comprado ya se usó");
+      }
     }
     await tx.compra.delete({ where: { id } }); // cascade removes lines
   });
@@ -156,10 +166,12 @@ export async function getCompraPayments(opts: {
 export async function payCompra(compraId: string, movement: MovementFormValues) {
   return prisma.$transaction(async (tx) => {
     const created = await tx.movement.create({ data: movement });
-    await tx.compra.update({
-      where: { id: compraId },
-      data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
-    });
+    assertClaimed(
+      await tx.compra.updateMany({
+        where: { id: compraId, paid: false },
+        data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
+      }),
+    );
     return created;
   });
 }
@@ -180,16 +192,18 @@ export async function settleCompraPayment(
   if (compra.paid) return { ok: false, error: "Ya está pagada" };
   if (compra.total <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
-  await payCompra(compraId, {
-    accountId,
-    type: "EGRESO",
-    amount: compra.total,
-    description: compraPaymentDescription(compra.proveedor.name, compra._count.lines),
-    date: new Date(),
-    toAccountId: undefined,
-    eventId: undefined,
-  });
-  return { ok: true };
+  const rejected = await rejectIfAlreadyPaid(() =>
+    payCompra(compraId, {
+      accountId,
+      type: "EGRESO",
+      amount: compra.total,
+      description: compraPaymentDescription(compra.proveedor.name, compra._count.lines),
+      date: new Date(),
+      toAccountId: undefined,
+      eventId: undefined,
+    }),
+  );
+  return rejected ?? { ok: true };
 }
 
 // Reverse a settled purchase payment ("Anular pago"). Mirrors the prestador/
@@ -211,7 +225,7 @@ export async function reverseCompraPayment(
     return { ok: false, error: "No se encuentra el movimiento original del pago" };
   }
 
-  await postReversal({
+  const reversed = await postReversal({
     kind: "compra",
     movement: compra.paidMovement,
     entityName: compra.proveedor.name,
@@ -227,5 +241,5 @@ export async function reverseCompraPayment(
         data: { paid: false, paidAt: null, paidMovementId: null },
       }),
   });
-  return { ok: true };
+  return reversed ? { ok: true } : ALREADY_REVERSED;
 }

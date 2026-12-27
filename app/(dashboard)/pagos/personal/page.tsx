@@ -75,7 +75,10 @@ export default async function PagosPersonalPage({ searchParams }: Props) {
     eventStartAt: r.event.startAt,
     createdAt: r.createdAt,
     actualMinutes: r.actualMinutes,
-    amount: staffLineCost(r.staff.hourlyRate, effectiveMinutes(r.estMinutes, r.actualMinutes)),
+    // What was actually paid; the hourly rate may have changed since.
+    amount:
+      r.paidMovement?.amount ??
+      staffLineCost(r.staff.hourlyRate, effectiveMinutes(r.estMinutes, r.actualMinutes)),
     paid: r.paid,
     paidAt: r.paidAt,
     removed: false,

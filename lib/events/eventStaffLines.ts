@@ -1,6 +1,7 @@
 // Manage EventStaff join records: assign internal hourly staff to an event,
 // log estimated vs real working time, and track per-assignment payment.
 import { prisma } from "@/lib/prisma";
+import { assertUnpaid } from "./paidLine";
 import { staffLineCost, effectiveMinutes } from "@/lib/staff/hours";
 import type { AuditPerson } from "@/lib/audit/actors";
 
@@ -29,6 +30,7 @@ export async function removeStaffFromEvent(eventId: string, staffId: string, act
     include: { staff: true, event: { select: { name: true } } },
   });
   if (!row) return null;
+  assertUnpaid(row);
   const amount = staffLineCost(
     row.staff.hourlyRate,
     effectiveMinutes(row.estMinutes, row.actualMinutes),
@@ -50,7 +52,7 @@ export async function removeStaffFromEvent(eventId: string, staffId: string, act
       },
     }),
     prisma.eventStaff.delete({
-      where: { eventId_staffId: { eventId, staffId } },
+      where: { eventId_staffId: { eventId, staffId }, paid: false },
     }),
   ]);
   return deleted;

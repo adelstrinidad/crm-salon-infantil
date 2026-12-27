@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Money } from "@/components/ui/money";
 import { formatMoney, centsToPesos, parsePesosToCents } from "@/lib/money";
+import { pesosIssue } from "@/lib/validations/money";
 import {
   Select,
   SelectContent,
@@ -46,6 +47,13 @@ export function RegistrarCobroPanel({ eventId, saldo, accounts }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   async function handle() {
+    // "1.234" is 1 peso and a bit to a number input, not a thousand: refuse it
+    // instead of rounding.
+    const issue = pesosIssue(amount, { positive: true });
+    if (issue) {
+      setError(issue);
+      return;
+    }
     setLoading(true);
     setError(null);
     const result = await registrarCobroAction(eventId, {

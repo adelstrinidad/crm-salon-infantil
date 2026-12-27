@@ -3,7 +3,7 @@
 // The action receives raw form input (strings) and parses it through eventSchema (strings → Dates).
 
 import { revalidatePath } from "next/cache";
-import { eventSchema, cancelReasonSchema } from "@/lib/events/schema";
+import { eventSchema, cancelReasonSchema, lineQtySchema } from "@/lib/events/schema";
 import type { EventFormInput } from "@/lib/events/schema";
 import {
   createEvent,
@@ -67,6 +67,10 @@ export async function createEventAction(
   if (conflict) return { ok: false, error: conflict };
   // A new event can't be born cancelled; createEvent refuses it too.
   if (parsed.data.state === "SUSPENDIDO") return { ok: false, error: new CancelRequiresApprovalError().message };
+  for (const { qty } of lines?.services ?? []) {
+    const line = lineQtySchema.safeParse(qty);
+    if (!line.success) return { ok: false, error: line.error.issues[0].message };
+  }
   const event = await createEvent(parsed.data);
   if (lines?.services?.length) {
     await Promise.all(lines.services.map((l) => addServiceToEvent(event.id, l.serviceId, l.qty)));

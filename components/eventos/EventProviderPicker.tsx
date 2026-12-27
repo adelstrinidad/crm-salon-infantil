@@ -10,6 +10,7 @@ import {
 } from "@/app/(dashboard)/eventos/[id]/providers-actions";
 import { SectionTitle } from "@/components/ui/section-title";
 import { formatMoney, parsePesosToCents, centsToPesos } from "@/lib/money";
+import { pesosIssue } from "@/lib/validations/money";
 import { useAutosave } from "@/components/eventos/autosave";
 import {
   Select,
@@ -77,7 +78,7 @@ export function EventProviderPicker({ eventId, lines, available, showCosts = tru
 
   // The cost field is required: blank or non-numeric is invalid. To set "free"
   // you must type 0 — an empty field is never accepted.
-  const invalidCost = (s: string) => s.trim() === "" || !Number.isFinite(Number.parseFloat(s));
+  const invalidCost = (s: string) => pesosIssue(s, { required: true }) !== null;
 
   async function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
     setBusy(true);

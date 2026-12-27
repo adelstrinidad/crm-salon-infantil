@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pesosString, isSignedPesos, MONEY_MESSAGES } from "./money";
+import { pesosString, pesosIssue, isSignedPesos, MONEY_MESSAGES } from "./money";
 
 function messageOf(schema: ReturnType<typeof pesosString>, value: string) {
   const r = schema.safeParse(value);
@@ -47,5 +47,16 @@ describe("isSignedPesos", () => {
     expect(isSignedPesos("10")).toBe(true);
     expect(isSignedPesos("--1")).toBe(false);
     expect(isSignedPesos("1.234")).toBe(false);
+  });
+});
+
+describe("pesosIssue", () => {
+  it("returns the message, or null when valid", () => {
+    expect(pesosIssue("1234.50", { positive: true })).toBeNull();
+    // Typed as "a thousand" but a number input reads 1 peso and a bit.
+    expect(pesosIssue("1.234", { positive: true })).toBe(MONEY_MESSAGES.invalid);
+    expect(pesosIssue("0", { positive: true })).toBe(MONEY_MESSAGES.notPositive);
+    expect(pesosIssue("", { required: true })).toBe(MONEY_MESSAGES.required);
+    expect(pesosIssue("0", { required: true })).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ export type MovimientoFormData = {
   typeLabel: string;
   /** Account name shown in the "Cuenta origen" Radix Select option. */
   accountName: string;
+  /** Account name for "Cuenta destino" — only shown for a Transferencia. */
+  destinationName?: string;
   /** Amount in pesos (whole or decimal string), typed into the "Monto" spinbutton. */
   amountPesos: string;
   /** ISO date (yyyy-mm-dd) for the "Fecha" input. */
@@ -78,6 +80,7 @@ export class MovimientoFormPage {
   async fill(data: MovimientoFormData): Promise<void> {
     await this.selectOption(this.typeTrigger, data.typeLabel);
     await this.selectOption(this.accountTrigger, data.accountName);
+    if (data.destinationName) await this.selectOption(this.destinationTrigger, data.destinationName);
     await this.amountInput.fill(data.amountPesos);
     if (data.date) await this.dateInput.fill(data.date);
     if (data.description) await this.descriptionInput.fill(data.description);

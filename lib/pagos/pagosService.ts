@@ -14,6 +14,32 @@ export type SettleResult =
 // A reversal request, validated at the action boundary (manager code checked
 // there). Carries only the audited reason — the amount is read from the
 // original movement, never recomputed or trusted from the client.
+// The line was paid by someone else between the check and the write. Thrown
+// inside the settlement transaction so the movement just created rolls back.
+export class AlreadyPaidError extends Error {
+  constructor() {
+    super("Ya está pagado");
+    this.name = "AlreadyPaidError";
+  }
+}
+
+// Claiming the line is part of the write ("only if still unpaid"), so of two
+// simultaneous payments exactly one matches a row.
+export function assertClaimed({ count }: { count: number }) {
+  if (count === 0) throw new AlreadyPaidError();
+}
+
+// Run a settlement, turning a lost race into the same answer a late click gets.
+export async function rejectIfAlreadyPaid<T>(settle: () => Promise<T>): Promise<{ ok: false; error: string } | null> {
+  try {
+    await settle();
+    return null;
+  } catch (e) {
+    if (e instanceof AlreadyPaidError) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
 export type ReversalInput = { reason: ReversalReason; reasonText?: string };
 
 export async function getProviderPayments(opts: {
@@ -57,10 +83,12 @@ export async function payProvider(
 ) {
   return prisma.$transaction(async (tx) => {
     const created = await tx.movement.create({ data: movement });
-    await tx.eventProvider.update({
-      where: { id: eventProviderId },
-      data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
-    });
+    assertClaimed(
+      await tx.eventProvider.updateMany({
+        where: { id: eventProviderId, paid: false },
+        data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
+      }),
+    );
     return created;
   });
 }
@@ -81,16 +109,18 @@ export async function settleProviderPayment(
   if (line.paid) return { ok: false, error: "Ya está pagado" };
   if (line.cost <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
-  await payProvider(eventProviderId, {
-    accountId,
-    type: "EGRESO",
-    amount: line.cost,
-    description: `Pago ${line.provider.name} — ${line.event.name}`,
-    date: new Date(),
-    toAccountId: undefined,
-    eventId: undefined,
-  });
-  return { ok: true, eventId: line.eventId };
+  const rejected = await rejectIfAlreadyPaid(() =>
+    payProvider(eventProviderId, {
+      accountId,
+      type: "EGRESO",
+      amount: line.cost,
+      description: `Pago ${line.provider.name} — ${line.event.name}`,
+      date: new Date(),
+      toAccountId: undefined,
+      eventId: undefined,
+    }),
+  );
+  return rejected ?? { ok: true, eventId: line.eventId };
 }
 
 // Settle a service-backed prestador line. Amount is computed server-side as
@@ -106,22 +136,25 @@ export async function settleServicePayment(
   });
   if (!line) return { ok: false, error: "Asignación no encontrada" };
   if (line.paid) return { ok: false, error: "Ya está pagado" };
-  if (!line.service.prestador) {
+  const { prestador } = line.service;
+  if (!prestador) {
     return { ok: false, error: "El servicio no tiene prestador asignado" };
   }
   const amount = line.service.cost * line.qty;
   if (amount <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
-  await payService(eventServiceId, {
-    accountId,
-    type: "EGRESO",
-    amount,
-    description: `Pago ${line.service.prestador.name} — ${line.service.name} — ${line.event.name}`,
-    date: new Date(),
-    toAccountId: undefined,
-    eventId: undefined,
-  });
-  return { ok: true, eventId: line.eventId };
+  const rejected = await rejectIfAlreadyPaid(() =>
+    payService(eventServiceId, {
+      accountId,
+      type: "EGRESO",
+      amount,
+      description: `Pago ${prestador.name} — ${line.service.name} — ${line.event.name}`,
+      date: new Date(),
+      toAccountId: undefined,
+      eventId: undefined,
+    }),
+  );
+  return rejected ?? { ok: true, eventId: line.eventId };
 }
 
 // Internal hourly staff payments. One row per EventStaff assignment, with its
@@ -147,6 +180,7 @@ export async function getStaffPayments(opts: {
     include: {
       event: true,
       staff: true,
+      paidMovement: { select: { amount: true } },
     },
     orderBy: { event: { startAt: "asc" } },
   });
@@ -158,10 +192,12 @@ export async function getStaffPayments(opts: {
 export async function payStaff(eventStaffId: string, movement: MovementFormValues) {
   return prisma.$transaction(async (tx) => {
     const created = await tx.movement.create({ data: movement });
-    await tx.eventStaff.update({
-      where: { id: eventStaffId },
-      data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
-    });
+    assertClaimed(
+      await tx.eventStaff.updateMany({
+        where: { id: eventStaffId, paid: false },
+        data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
+      }),
+    );
     return created;
   });
 }
@@ -187,16 +223,18 @@ export async function settleStaffPayment(
   const amount = staffLineCost(line.staff.hourlyRate, line.actualMinutes);
   if (amount <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
-  await payStaff(eventStaffId, {
-    accountId,
-    type: "EGRESO",
-    amount,
-    description: `Pago personal — ${line.staff.name} (${line.event.name})`,
-    date: new Date(),
-    toAccountId: undefined,
-    eventId: undefined,
-  });
-  return { ok: true, eventId: line.eventId };
+  const rejected = await rejectIfAlreadyPaid(() =>
+    payStaff(eventStaffId, {
+      accountId,
+      type: "EGRESO",
+      amount,
+      description: `Pago personal — ${line.staff.name} (${line.event.name})`,
+      date: new Date(),
+      toAccountId: undefined,
+      eventId: undefined,
+    }),
+  );
+  return rejected ?? { ok: true, eventId: line.eventId };
 }
 
 // Service-backed prestador payments: a service used on an event is owed to the
@@ -226,6 +264,7 @@ export async function getServicePrestadorPayments(opts: {
     include: {
       event: true,
       service: { include: { prestador: true } },
+      paidMovement: { select: { amount: true } },
     },
     orderBy: { event: { startAt: "asc" } },
   });
@@ -266,10 +305,12 @@ export async function payService(
 ) {
   return prisma.$transaction(async (tx) => {
     const created = await tx.movement.create({ data: movement });
-    await tx.eventService.update({
-      where: { id: eventServiceId },
-      data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
-    });
+    assertClaimed(
+      await tx.eventService.updateMany({
+        where: { id: eventServiceId, paid: false },
+        data: { paid: true, paidAt: new Date(), paidMovementId: created.id },
+      }),
+    );
     return created;
   });
 }
@@ -303,8 +344,16 @@ export type ReversalContext = {
   clearLine: (tx: Prisma.TransactionClient) => Promise<unknown>;
 };
 
-export async function postReversal(ctx: ReversalContext): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+// Returns false, writing nothing, when the movement was already annulled: the
+// flag is claimed first, so two simultaneous annulments can't both compensate.
+export async function postReversal(ctx: ReversalContext): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    // The original stays for the money trail, flagged so totals skip it.
+    const { count } = await tx.movement.updateMany({
+      where: { id: ctx.movement.id, reversedAt: null },
+      data: { reversedAt: new Date() },
+    });
+    if (count === 0) return false;
     const compensating = await tx.movement.create({
       data: {
         accountId: ctx.movement.accountId,
@@ -317,8 +366,6 @@ export async function postReversal(ctx: ReversalContext): Promise<void> {
         eventId: ctx.compensatingEventId,
       },
     });
-    // The original stays for the money trail, flagged so totals skip it.
-    await tx.movement.update({ where: { id: ctx.movement.id }, data: { reversedAt: new Date() } });
     await ctx.clearLine(tx);
     await tx.reversedPayment.create({
       data: {
@@ -335,8 +382,11 @@ export async function postReversal(ctx: ReversalContext): Promise<void> {
         ...actorColumns(ctx.actors),
       },
     });
+    return true;
   });
 }
+
+export const ALREADY_REVERSED = { ok: false, error: "Este pago ya fue anulado" } as const;
 
 export async function reverseProviderPayment(
   eventProviderId: string,
@@ -353,7 +403,7 @@ export async function reverseProviderPayment(
     return { ok: false, error: "No se encuentra el movimiento original del pago" };
   }
 
-  await postReversal({
+  const reversed = await postReversal({
     kind: "provider",
     movement: line.paidMovement,
     entityName: line.provider.name,
@@ -369,7 +419,7 @@ export async function reverseProviderPayment(
         data: { paid: false, paidAt: null, paidMovementId: null },
       }),
   });
-  return { ok: true, eventId: line.eventId };
+  return reversed ? { ok: true, eventId: line.eventId } : ALREADY_REVERSED;
 }
 
 export async function reverseServicePayment(
@@ -388,7 +438,7 @@ export async function reverseServicePayment(
   }
 
   const entityName = line.service.prestador?.name ?? line.service.name;
-  await postReversal({
+  const reversed = await postReversal({
     kind: "service",
     movement: line.paidMovement,
     entityName,
@@ -404,7 +454,7 @@ export async function reverseServicePayment(
         data: { paid: false, paidAt: null, paidMovementId: null },
       }),
   });
-  return { ok: true, eventId: line.eventId };
+  return reversed ? { ok: true, eventId: line.eventId } : ALREADY_REVERSED;
 }
 
 export async function reverseStaffPayment(
@@ -422,7 +472,7 @@ export async function reverseStaffPayment(
     return { ok: false, error: "No se encuentra el movimiento original del pago" };
   }
 
-  await postReversal({
+  const reversed = await postReversal({
     kind: "staff",
     movement: line.paidMovement,
     entityName: line.staff.name,
@@ -438,5 +488,5 @@ export async function reverseStaffPayment(
         data: { paid: false, paidAt: null, paidMovementId: null },
       }),
   });
-  return { ok: true, eventId: line.eventId };
+  return reversed ? { ok: true, eventId: line.eventId } : ALREADY_REVERSED;
 }

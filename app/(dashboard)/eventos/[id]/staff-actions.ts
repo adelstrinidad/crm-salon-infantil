@@ -8,6 +8,7 @@ import {
 } from "@/lib/events/eventStaffLines";
 import { assignmentMinutesSchema } from "@/lib/staff/schema";
 import { requirePermission } from "@/lib/auth/session";
+import { lineResult } from "./lineResult";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -32,9 +33,9 @@ export async function addStaffAction(
 
 export async function removeStaffAction(eventId: string, staffId: string): Promise<ActionResult> {
   const user = await requirePermission("evento.lineas");
-  await removeStaffFromEvent(eventId, staffId, user);
-  revalidateEvent(eventId);
-  return { ok: true };
+  const result = await lineResult(() => removeStaffFromEvent(eventId, staffId, user));
+  if (result.ok) revalidateEvent(eventId);
+  return result;
 }
 
 // Log the real hours worked after the event (multiple of 30). Resolves the

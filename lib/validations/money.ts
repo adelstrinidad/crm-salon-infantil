@@ -47,3 +47,10 @@ export function pesosString({ required = false, positive = false }: PesosOptions
 export function isSignedPesos(raw: string): boolean {
   return SIGNED_PESOS_RE.test(raw.trim());
 }
+
+// Same rules outside a schema, for inputs that aren't part of a form: the
+// message to show, or null when the amount is valid.
+export function pesosIssue(raw: string, options?: PesosOptions): string | null {
+  const r = pesosString(options).safeParse(raw);
+  return r.success ? null : r.error.issues[0].message;
+}

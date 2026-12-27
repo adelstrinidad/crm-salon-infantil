@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cobroSchema } from "./schema";
+import { cobroSchema, lineQtySchema } from "./schema";
 
 // The cobro (event payment) input is validated at the Server Action boundary:
 // integer positive cents, a chosen account, and a parseable date.
@@ -45,5 +45,18 @@ describe("cobroSchema", () => {
   it("allows an empty description (the service defaults it)", () => {
     const parsed = cobroSchema.parse({ ...valid, description: "" });
     expect(parsed.description).toBe("");
+  });
+});
+
+describe("lineQtySchema", () => {
+  it("accepts whole units from 1", () => {
+    expect(lineQtySchema.parse(1)).toBe(1);
+    expect(lineQtySchema.parse(12)).toBe(12);
+  });
+
+  it("rejects zero, negative, fractional and non-numeric quantities", () => {
+    for (const qty of [0, -1, 1.5, NaN, "2", undefined]) {
+      expect(lineQtySchema.safeParse(qty).success).toBe(false);
+    }
   });
 });
