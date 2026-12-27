@@ -53,7 +53,7 @@ export default async function EditarEventoPage({ params }: Props) {
   const staff = seesCosts ? allStaff : allStaff.map((s) => ({ ...s, hourlyRate: 0 }));
   const serviceLines = seesCosts
     ? event.services
-    : event.services.map((l) => ({ ...l, service: { ...l.service, cost: 0 } }));
+    : event.services.map((l) => ({ ...l, cost: 0, service: { ...l.service, cost: 0 } }));
   const providerLines = seesCosts
     ? event.providers
     : event.providers.map((l) => ({ ...l, cost: 0, provider: { ...l.provider, cost: 0 } }));
@@ -62,7 +62,12 @@ export default async function EditarEventoPage({ params }: Props) {
     : event.bonificados.map((l) => ({ ...l, service: { ...l.service, cost: 0 } }));
   const staffLines = seesCosts
     ? event.staff
-    : event.staff.map((l) => ({ ...l, staff: { ...l.staff, hourlyRate: 0 } }));
+    : event.staff.map((l) => ({ ...l, hourlyRate: 0, staff: { ...l.staff, hourlyRate: 0 } }));
+
+  // A bonificado waives what this event charges for the service, which may no
+  // longer be the catalog's price.
+  const chargedPrices = new Map(event.services.map((l) => [l.serviceId, l.price]));
+  const bonificables = services.map((s) => ({ ...s, price: chargedPrices.get(s.id) ?? s.price }));
 
   // Edit page only needs a light live preview of the package price/profit while
   // composing (the full breakdown lives on the detail page's "Contabilidad").
@@ -126,7 +131,7 @@ export default async function EditarEventoPage({ params }: Props) {
 
       <hr />
 
-      <EventBonificadoPicker eventId={id} lines={bonificadoLines} available={services} />
+      <EventBonificadoPicker eventId={id} lines={bonificadoLines} available={bonificables} />
 
       <hr />
 

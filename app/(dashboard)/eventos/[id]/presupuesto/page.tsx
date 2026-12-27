@@ -128,8 +128,8 @@ export default async function PresupuestoPage({ params }: Props) {
                     <td className="border border-border px-3 py-2">{l.service.name}</td>
                     <td className="border border-border px-3 py-2 text-muted-foreground">{l.service.description ?? ""}</td>
                     <td className="border border-border px-3 py-2 text-center">{l.qty}</td>
-                    <td className="border border-border px-3 py-2 text-right">{fmt(l.service.price)}</td>
-                    <td className="border border-border px-3 py-2 text-right font-medium">{fmt(l.service.price * l.qty)}</td>
+                    <td className="border border-border px-3 py-2 text-right">{fmt(l.price)}</td>
+                    <td className="border border-border px-3 py-2 text-right font-medium">{fmt(l.price * l.qty)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -155,7 +155,7 @@ export default async function PresupuestoPage({ params }: Props) {
                     <td className="border border-border px-3 py-2">{l.service.name}</td>
                     <td className="border border-border px-3 py-2 text-center">{l.qty}</td>
                     <td className="border border-border px-3 py-2 text-right">
-                      <span className="text-accent">-{fmt(l.service.price * l.qty)}</span>
+                      <span className="text-accent">-{fmt(l.price * l.qty)}</span>
                     </td>
                   </tr>
                 ))}

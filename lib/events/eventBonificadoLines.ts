@@ -1,9 +1,14 @@
 import { prisma } from "@/lib/prisma";
 
+// Waive a service at the price this event charges for it, or at the catalog's
+// current price when the event doesn't include it.
 export async function addBonificadoToEvent(eventId: string, serviceId: string, qty = 1) {
+  const where = { eventId_serviceId: { eventId, serviceId } };
+  const charged = await prisma.eventService.findUnique({ where });
+  const { price } = charged ?? (await prisma.service.findUniqueOrThrow({ where: { id: serviceId } }));
   return prisma.eventBonificado.upsert({
-    where: { eventId_serviceId: { eventId, serviceId } },
-    create: { eventId, serviceId, qty },
+    where,
+    create: { eventId, serviceId, qty, price },
     update: { qty },
   });
 }

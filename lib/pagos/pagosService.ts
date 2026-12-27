@@ -124,7 +124,7 @@ export async function settleProviderPayment(
 }
 
 // Settle a service-backed prestador line. Amount is computed server-side as
-// service.cost × qty (never trusted from the client) and the line must be
+// line cost × qty (never trusted from the client) and the line must be
 // backed by a prestador.
 export async function settleServicePayment(
   eventServiceId: string,
@@ -140,7 +140,7 @@ export async function settleServicePayment(
   if (!prestador) {
     return { ok: false, error: "El servicio no tiene prestador asignado" };
   }
-  const amount = line.service.cost * line.qty;
+  const amount = line.cost * line.qty;
   if (amount <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
   const rejected = await rejectIfAlreadyPaid(() =>
@@ -159,7 +159,7 @@ export async function settleServicePayment(
 
 // Internal hourly staff payments. One row per EventStaff assignment, with its
 // event + staff, so the Pago personal page can compute the amount from the real
-// hours (staff.hourlyRate × actualMinutes).
+// hours (line hourlyRate × actualMinutes).
 export async function getStaffPayments(opts: {
   from?: Date;
   to?: Date;
@@ -203,7 +203,7 @@ export async function payStaff(eventStaffId: string, movement: MovementFormValue
 }
 
 // Settle an internal staff assignment. The amount is computed server-side from
-// the REAL hours logged (staff.hourlyRate × actualMinutes — never trusts the
+// the REAL hours logged (line hourlyRate × actualMinutes — never trusts the
 // client): you can't pay until the hours are registered, which also clears the
 // "falta registro" state for that line.
 export async function settleStaffPayment(
@@ -220,7 +220,7 @@ export async function settleStaffPayment(
     return { ok: false, error: "Registrá las horas reales antes de pagar" };
   }
 
-  const amount = staffLineCost(line.staff.hourlyRate, line.actualMinutes);
+  const amount = staffLineCost(line.hourlyRate, line.actualMinutes);
   if (amount <= 0) return { ok: false, error: "El monto a pagar es cero" };
 
   const rejected = await rejectIfAlreadyPaid(() =>
@@ -238,7 +238,7 @@ export async function settleStaffPayment(
 }
 
 // Service-backed prestador payments: a service used on an event is owed to the
-// prestador that backs it (service.prestadorId), amount = service.cost * qty.
+// prestador that backs it (service.prestadorId), amount = line cost * qty.
 // Feeds the unified Pago prestadores page alongside getProviderPayments.
 export async function getServicePrestadorPayments(opts: {
   from?: Date;

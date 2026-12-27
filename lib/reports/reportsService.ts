@@ -17,10 +17,10 @@ async function fetchEventsWithLines({ from, to, states }: { from: Date; to: Date
       ...(states ? { state: { in: states } } : {}),
     },
     include: {
-      services: { include: { service: true } },
-      providers: { include: { provider: true } },
-      bonificados: { include: { service: true } },
-      staff: { include: { staff: true } },
+      services: true,
+      providers: true,
+      bonificados: true,
+      staff: true,
     },
     orderBy: { startAt: "asc" },
   });

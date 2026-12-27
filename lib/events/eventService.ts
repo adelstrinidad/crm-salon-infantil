@@ -248,8 +248,8 @@ export async function recomputeEventTotalPrice(eventId: string): Promise<number>
   return prisma.$transaction(async (tx) => {
     const event = await lockEvent(tx, eventId);
     const [services, bonificados] = await Promise.all([
-      tx.eventService.findMany({ where: { eventId }, include: { service: true } }),
-      tx.eventBonificado.findMany({ where: { eventId }, include: { service: true } }),
+      tx.eventService.findMany({ where: { eventId } }),
+      tx.eventBonificado.findMany({ where: { eventId } }),
     ]);
     const { subtotal } = computeEventFinancials({ services, providers: [], bonificados, staff: [] });
     // A paid event whose price went up owes again (and the other way round).

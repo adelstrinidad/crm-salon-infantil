@@ -45,4 +45,15 @@ export class ServiciosListPage {
   rowByName(name: string): Locator {
     return this.page.getByText(name).first();
   }
+
+  /**
+   * Open the edit form of a service, found by its exact name.
+   * @param {string} name - Service name.
+   * @returns {Promise<void>}
+   */
+  async openEdit(name: string): Promise<void> {
+    await this.search(name);
+    await this.page.getByRole("row").filter({ hasText: name }).getByRole("link", { name: "Editar" }).click();
+    await this.page.waitForURL(/\/servicios\/[^/]+\/editar$/);
+  }
 }

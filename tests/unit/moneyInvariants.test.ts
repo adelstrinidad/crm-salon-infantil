@@ -76,27 +76,27 @@ describe("staff cost", () => {
 describe("event financials", () => {
   check("match a line-by-line count and add up", (r) => {
     const service = () => ({ cost: r.int(0, MAX_CENTS), price: r.int(0, MAX_CENTS) });
-    const services = r.list(6, () => ({ qty: r.int(1, 20), service: service() }));
-    const bonificados = r.list(3, () => ({ qty: r.int(1, 5), service: service() }));
+    const services = r.list(6, () => ({ qty: r.int(1, 20), ...service() }));
+    const bonificados = r.list(3, () => ({ qty: r.int(1, 5), ...service() }));
     const providers = r.list(5, () => ({ cost: r.int(0, MAX_CENTS) }));
     const staff = r.list(5, () => ({
       estMinutes: r.pick([null, 0, 60, 300]),
       actualMinutes: r.pick([null, 0, 30, 330]),
-      staff: { hourlyRate: r.int(0, 1_000_000) },
+      hourlyRate: r.int(0, 1_000_000),
     }));
 
     // One unit at a time, so nothing relies on a multiplication being right.
     let price = 0;
     let cost = 0;
-    for (const l of services) for (let i = 0; i < l.qty; i++) { price += l.service.price; cost += l.service.cost; }
+    for (const l of services) for (let i = 0; i < l.qty; i++) { price += l.price; cost += l.cost; }
     let waived = 0;
-    for (const l of bonificados) for (let i = 0; i < l.qty; i++) waived += l.service.price;
+    for (const l of bonificados) for (let i = 0; i < l.qty; i++) waived += l.price;
     let providerCost = 0;
     for (const l of providers) providerCost += l.cost;
     let staffCost = 0;
     for (const l of staff) {
       const minutes = l.actualMinutes !== null ? l.actualMinutes : l.estMinutes !== null ? l.estMinutes : 0;
-      staffCost += Number((BigInt(l.staff.hourlyRate) * BigInt(minutes) + BigInt(30)) / BigInt(60));
+      staffCost += Number((BigInt(l.hourlyRate) * BigInt(minutes) + BigInt(30)) / BigInt(60));
     }
 
     expect(computeEventFinancials({ services, bonificados, providers, staff })).toEqual({

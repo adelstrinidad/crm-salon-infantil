@@ -39,7 +39,7 @@ async function eventWithStaff() {
   const event = await makeEvent({ startAt: new Date("2026-06-10T15:00:00") });
   const staff = await makeStaff({ hourlyRate: 250000 }); // $2.500/h
   const link = await prisma.eventStaff.create({
-    data: { eventId: event.id, staffId: staff.id, estMinutes: 300, actualMinutes: 300 },
+    data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, estMinutes: 300, actualMinutes: 300 },
   });
   return { event, staff, link };
 }
@@ -49,7 +49,7 @@ async function eventWithPrestadorService() {
   const prestador = await makeProvider();
   const service = await makeService({ cost: 30000, prestadorId: prestador.id });
   const link = await prisma.eventService.create({
-    data: { eventId: event.id, serviceId: service.id, qty: 2 },
+    data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 2 },
   });
   return { event, prestador, service, link };
 }

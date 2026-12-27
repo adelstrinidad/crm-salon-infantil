@@ -26,7 +26,8 @@ type StaffLine = {
   actualMinutes: number | null;
   paid: boolean;
   paidAt: Date | null;
-  staff: { name: string; role: string | null; hourlyRate: number };
+  hourlyRate: number;
+  staff: { name: string; role: string | null };
 };
 
 type AvailableStaff = { id: string; name: string; role: string | null; hourlyRate: number };
@@ -57,7 +58,7 @@ export function EventStaffPicker({ eventId, lines, available, showCosts = true }
   const unattached = available.filter((s) => !attachedIds.has(s.id));
 
   const totalCost = lines.reduce(
-    (s, l) => s + staffLineCost(l.staff.hourlyRate, effectiveMinutes(l.estMinutes, l.actualMinutes)),
+    (s, l) => s + staffLineCost(l.hourlyRate, effectiveMinutes(l.estMinutes, l.actualMinutes)),
     0,
   );
   const pendingRegistro = lines.some((l) => l.actualMinutes == null);
@@ -114,7 +115,7 @@ export function EventStaffPicker({ eventId, lines, available, showCosts = true }
           <ul className="space-y-2">
             {lines.map((l) => {
               const minutes = effectiveMinutes(l.estMinutes, l.actualMinutes);
-              const cost = staffLineCost(l.staff.hourlyRate, minutes);
+              const cost = staffLineCost(l.hourlyRate, minutes);
               const draft = actualDraft[l.staffId] ?? l.actualMinutes ?? l.estMinutes ?? 0;
               return (
                 <li key={l.staffId} className="rounded-lg border border-border bg-card p-3 space-y-3">

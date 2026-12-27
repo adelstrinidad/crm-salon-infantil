@@ -52,3 +52,6 @@ export const PROVIDER_PAYMENT = { costPesos: "1500", owed: 1500 } as const;
 // Service backed by a prestador: the service cost is owed to that prestador when
 // the service is used on an event → appears on Pago prestadores (service kind).
 export const SERVICE_PRESTADOR = { serviceCostPesos: "2000", owed: 2000 } as const;
+
+// Catalog price raised after an event was agreed: the event keeps the old one.
+export const CATALOG_PRICE_CHANGE = { agreed: 7000, raised: 9500 } as const;
