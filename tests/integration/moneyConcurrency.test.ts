@@ -67,7 +67,7 @@ describe("simultaneous payments post one EGRESO", () => {
     const event = await makeEvent({ state: "RESERVADO" });
     const provider = await makeProvider();
     const service = await makeService({ cost: 200, prestadorId: provider.id });
-    const line = await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, qty: 3 } });
+    const line = await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 3 } });
     expectOneWinner(await atOnce(() => settleServicePayment(line.id, account.id)), PAID);
     expect(await balanceOf(account.id)).toBe(-600);
   });
@@ -76,7 +76,7 @@ describe("simultaneous payments post one EGRESO", () => {
     const account = await makeAccount();
     const event = await makeEvent({ state: "RESERVADO" });
     const staff = await makeStaff({ hourlyRate: 1000 });
-    const line = await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, actualMinutes: 90 } });
+    const line = await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, actualMinutes: 90 } });
     expectOneWinner(await atOnce(() => settleStaffPayment(line.id, account.id)), PAID);
     expect(await balanceOf(account.id)).toBe(-1500);
   });
@@ -207,8 +207,8 @@ describe("a paid line can't change until its payment is annulled", () => {
   it("service and staff", async () => {
     const event = await makeEvent();
     const [service, staff] = [await makeService(), await makeStaff()];
-    await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, paid: true } });
-    await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, paid: true } });
+    await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, paid: true } });
+    await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, paid: true } });
     await expect(addServiceToEvent(event.id, service.id, 5)).rejects.toThrow(LOCKED);
     await expect(removeServiceFromEvent(event.id, service.id, TEST_ACTOR)).rejects.toThrow(LOCKED);
     await expect(removeStaffFromEvent(event.id, staff.id, TEST_ACTOR)).rejects.toThrow(LOCKED);

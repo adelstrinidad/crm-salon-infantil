@@ -50,7 +50,7 @@ async function eventWithService(opts: {
   });
   const service = await makeService({ cost: opts.cost, price: opts.price });
   await prisma.eventService.create({
-    data: { eventId: event.id, serviceId: service.id, qty: opts.qty },
+    data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: opts.qty },
   });
   return event;
 }
@@ -86,11 +86,11 @@ describe("getEventGroupedByType", () => {
     const service = await makeService({ cost: 200, price: 1000 });
     const bonifService = await makeService({ price: 150 });
     const provider = await makeProvider({ cost: 400 });
-    await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, qty: 1 } });
+    await prisma.eventService.create({ data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 1 } });
     // Per-event provider cost is explicit; snapshot the catalog cost (400).
     await prisma.eventProvider.create({ data: { eventId: event.id, providerId: provider.id, cost: provider.cost } });
     await prisma.eventBonificado.create({
-      data: { eventId: event.id, serviceId: bonifService.id, qty: 2 },
+      data: { eventId: event.id, serviceId: bonifService.id, price: bonifService.price, qty: 2 },
     });
 
     const [row] = await getEventGroupedByType({ from: RANGE_FROM, to: RANGE_TO });
@@ -179,10 +179,10 @@ describe("getBalanceSummaryCards", () => {
       data: { eventId: event.id, providerId: provider.id, cost: 400 },
     });
     const serviceLine = await prisma.eventService.create({
-      data: { eventId: event.id, serviceId: service.id, qty: 1 },
+      data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 1 },
     });
     const staffLine = await prisma.eventStaff.create({
-      data: { eventId: event.id, staffId: staff.id, estMinutes: 180, actualMinutes: 180 },
+      data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, estMinutes: 180, actualMinutes: 180 },
     });
     // Settlements are dated now, so the range has to reach today.
     const to = new Date(Date.now() + 60_000);

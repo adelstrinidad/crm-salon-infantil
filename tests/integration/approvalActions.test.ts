@@ -212,7 +212,7 @@ describe("anularPagoAction (all four kinds)", () => {
     const prestador = await makeProvider();
     const service = await makeService({ cost: 30000, prestadorId: prestador.id });
     const link = await prisma.eventService.create({
-      data: { eventId: event.id, serviceId: service.id, qty: 1 },
+      data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 1 },
     });
     await settleServicePayment(link.id, (await makeAccount()).id);
     signIn(dueno);
@@ -232,7 +232,7 @@ describe("anularPagoAction (all four kinds)", () => {
     const event = await makeEvent();
     const staff = await makeStaff({ hourlyRate: 100000 });
     const link = await prisma.eventStaff.create({
-      data: { eventId: event.id, staffId: staff.id, estMinutes: 60, actualMinutes: 60 },
+      data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, estMinutes: 60, actualMinutes: 60 },
     });
     await settleStaffPayment(link.id, (await makeAccount()).id);
     signIn(dueno);

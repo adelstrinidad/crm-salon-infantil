@@ -119,6 +119,20 @@ async function main() {
       return d;
     };
 
+    // Lines carry their own copy of the catalog values, as the app does.
+    const serviceLine = (name: string) => {
+      const { cost, price } = serviceSeed.find((s) => s.name === name)!;
+      return { serviceId: services[name], qty: 1, cost, price };
+    };
+    const providerLine = (name: string) => ({
+      providerId: providers[name],
+      cost: providerSeed.find((p) => p.name === name)!.cost,
+    });
+    const staffRate = (name: string) => ({
+      staffId: staff[name],
+      hourlyRate: staffSeed.find((s) => s.name === name)!.hourlyRate,
+    });
+
     await prisma.event.create({
       data: {
         name: "Cumple Mateo (5 años)",
@@ -130,19 +144,19 @@ async function main() {
         state: "RESERVADO",
         services: {
           create: [
-            { serviceId: services["Salón (3 hs)"], qty: 1 },
-            { serviceId: services["Torta temática"], qty: 1 },
-            { serviceId: services["Animación"], qty: 1 },
+            serviceLine("Salón (3 hs)"),
+            serviceLine("Torta temática"),
+            serviceLine("Animación"),
           ],
         },
         providers: {
-          create: [{ providerId: providers["Mariana Gómez"] }],
+          create: [providerLine("Mariana Gómez")],
         },
         // Future event: hours only estimated → "falta registro de empleados".
         staff: {
           create: [
-            { staffId: staff["Ana Torres"], estMinutes: 300 },
-            { staffId: staff["Diego Sosa"], estMinutes: 240 },
+            { ...staffRate("Ana Torres"), estMinutes: 300 },
+            { ...staffRate("Diego Sosa"), estMinutes: 240 },
           ],
         },
       },
@@ -159,8 +173,8 @@ async function main() {
         state: "PRESUPUESTADO",
         services: {
           create: [
-            { serviceId: services["Salón (3 hs)"], qty: 1 },
-            { serviceId: services["Catering kids"], qty: 1 },
+            serviceLine("Salón (3 hs)"),
+            serviceLine("Catering kids"),
           ],
         },
       },
@@ -177,19 +191,19 @@ async function main() {
         state: "PAGADO",
         services: {
           create: [
-            { serviceId: services["Salón (3 hs)"], qty: 1 },
-            { serviceId: services["Decoración con globos"], qty: 1 },
-            { serviceId: services["Fotografía"], qty: 1 },
+            serviceLine("Salón (3 hs)"),
+            serviceLine("Decoración con globos"),
+            serviceLine("Fotografía"),
           ],
         },
         providers: {
-          create: [{ providerId: providers["Carlos Ruiz"] }],
+          create: [providerLine("Carlos Ruiz")],
         },
         // Past event: real hours logged (registered).
         staff: {
           create: [
-            { staffId: staff["Ana Torres"], estMinutes: 300, actualMinutes: 330 },
-            { staffId: staff["Romina Díaz"], estMinutes: 120, actualMinutes: 120 },
+            { ...staffRate("Ana Torres"), estMinutes: 300, actualMinutes: 330 },
+            { ...staffRate("Romina Díaz"), estMinutes: 120, actualMinutes: 120 },
           ],
         },
       },
@@ -200,8 +214,8 @@ async function main() {
   // lines minus bonificados, mirroring recomputeEventTotalPrice() in the app.
   const allEvents = await prisma.event.findMany({
     include: {
-      services: { include: { service: true } },
-      bonificados: { include: { service: true } },
+      services: true,
+      bonificados: true,
     },
   });
   for (const event of allEvents) {

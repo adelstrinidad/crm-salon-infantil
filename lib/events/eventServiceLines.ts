@@ -15,17 +15,22 @@ export async function getEventWithServices(id: string) {
   });
 }
 
+// Add a service, saving the catalog's current cost and price on the line.
+// Re-adding one that is already there only changes the quantity.
 export async function addServiceToEvent(eventId: string, serviceId: string, qty = 1) {
   const where = { eventId_serviceId: { eventId, serviceId } };
-  assertUnpaid(await prisma.eventService.findUnique({ where }));
-  return prisma.eventService.upsert({
-    where,
-    create: { eventId, serviceId, qty },
-    update: { qty },
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.eventService.findUnique({ where });
+    assertUnpaid(existing);
+    if (existing) return tx.eventService.update({ where, data: { qty } });
+    const { cost, price } = await tx.service.findUniqueOrThrow({ where: { id: serviceId } });
+    // A service has one price per event: what is waived is what is charged.
+    await tx.eventBonificado.updateMany({ where: { eventId, serviceId }, data: { price } });
+    return tx.eventService.create({ data: { eventId, serviceId, qty, cost, price } });
   });
 }
 
-// Remove a service from an event. Snapshots the line (owed = service.cost × qty)
+// Remove a service from an event. Snapshots the line (owed = cost × qty)
 // into RemovedEventLine and deletes the live row in one transaction.
 // `actor` is who removed the line (recorded in the audit snapshot).
 export async function removeServiceFromEvent(eventId: string, serviceId: string, actor: AuditPerson) {
@@ -43,7 +48,7 @@ export async function removeServiceFromEvent(eventId: string, serviceId: string,
         eventName: row.event.name,
         entityName: row.service.name,
         entityRole: null,
-        amount: row.service.cost * row.qty,
+        amount: row.cost * row.qty,
         paid: row.paid,
         paidAt: row.paidAt,
         originalCreatedAt: row.createdAt,

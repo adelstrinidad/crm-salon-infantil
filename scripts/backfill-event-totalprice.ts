@@ -18,8 +18,8 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   const events = await prisma.event.findMany({
     include: {
-      services: { include: { service: true } },
-      bonificados: { include: { service: true } },
+      services: true,
+      bonificados: true,
     },
   });
 

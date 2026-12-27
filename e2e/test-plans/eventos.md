@@ -26,5 +26,6 @@ RESERVADO events can't overlap → always use `uniqueSlot()`.
 | 14 | Closed event finalized without hours: the list's "Personal: Falta registro de horas" filter finds it (Cerrado + Falta registro); after logging the hours it drops out | `@e2e` | ✅ automated |
 | 15 | A paid prestador line can't be removed until its payment is annulled; the edit page says why | `@e2e` | ✅ automated |
 | 16 | Adding a service to a fully paid event takes it back to Señado, and a later autosave keeps it | `@e2e` | ✅ automated |
+| 17 | Raising a service's catalog price leaves an existing event's price as agreed; a new event takes the new price | `@e2e` | ✅ automated |
 
 **Out of scope:** API-level (server actions only).

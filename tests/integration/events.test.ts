@@ -326,7 +326,7 @@ describe("listEventsFiltered — horasPendientes", () => {
   ) {
     const event = await makeEvent({ name, state, startAt });
     const staff = await makeStaff();
-    await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, estMinutes: 300, actualMinutes } });
+    await prisma.eventStaff.create({ data: { eventId: event.id, staffId: staff.id, hourlyRate: staff.hourlyRate, estMinutes: 300, actualMinutes } });
     return event;
   }
 

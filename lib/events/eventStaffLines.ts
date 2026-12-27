@@ -7,15 +7,17 @@ import type { AuditPerson } from "@/lib/audit/actors";
 
 // Assign a staff member to an event with an estimated number of minutes.
 // Upsert so re-adding updates the estimate instead of erroring on the unique
-// (eventId, staffId) pair. `actualMinutes` is left untouched on update.
+// (eventId, staffId) pair. `actualMinutes` is left untouched on update, and so is
+// the hourly rate, saved from the catalog at assignment.
 export async function addStaffToEvent(
   eventId: string,
   staffId: string,
   estMinutes: number | null = null,
 ) {
+  const { hourlyRate } = await prisma.staff.findUniqueOrThrow({ where: { id: staffId } });
   return prisma.eventStaff.upsert({
     where: { eventId_staffId: { eventId, staffId } },
-    create: { eventId, staffId, estMinutes },
+    create: { eventId, staffId, estMinutes, hourlyRate },
     update: { estMinutes },
   });
 }
@@ -32,7 +34,7 @@ export async function removeStaffFromEvent(eventId: string, staffId: string, act
   if (!row) return null;
   assertUnpaid(row);
   const amount = staffLineCost(
-    row.staff.hourlyRate,
+    row.hourlyRate,
     effectiveMinutes(row.estMinutes, row.actualMinutes),
   );
   const [, deleted] = await prisma.$transaction([

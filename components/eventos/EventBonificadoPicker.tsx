@@ -17,7 +17,8 @@ import {
 type BonificadoLine = {
   serviceId: string;
   qty: number;
-  service: { name: string; price: number };
+  price: number;
+  service: { name: string };
 };
 
 type AvailableService = { id: string; name: string; price: number };
@@ -37,7 +38,7 @@ export function EventBonificadoPicker({ eventId, lines, available }: Props) {
 
   const attachedIds = new Set(lines.map((l) => l.serviceId));
   const unattached = available.filter((s) => !attachedIds.has(s.id));
-  const totalBonificado = lines.reduce((s, l) => s + l.service.price * l.qty, 0);
+  const totalBonificado = lines.reduce((s, l) => s + l.price * l.qty, 0);
 
   async function handleAdd() {
     if (!selectedId) return;
@@ -79,7 +80,7 @@ export function EventBonificadoPicker({ eventId, lines, available }: Props) {
               <tr key={l.serviceId} className="border-b">
                 <td className="py-1 pr-4">{l.service.name}</td>
                 <td className="py-1 pr-4">{l.qty}</td>
-                <td className="py-1 pr-4 text-accent">{formatMoney(l.service.price * l.qty)}</td>
+                <td className="py-1 pr-4 text-accent">{formatMoney(l.price * l.qty)}</td>
                 <td className="py-1">
                   <button
                     onClick={() => handleRemove(l.serviceId)}

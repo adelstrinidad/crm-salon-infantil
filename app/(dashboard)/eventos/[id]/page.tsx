@@ -379,10 +379,10 @@ export default async function EventoDetailPage({ params }: Props) {
                     <td className="px-3 py-2 font-medium">{l.service.name}</td>
                     <td className="px-3 py-2 text-muted-foreground">{l.service.prestador?.name ?? "—"}</td>
                     <td className="px-3 py-2 text-center">{l.qty}</td>
-                    {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.service.cost)}</td>}
-                    {seesPrices && <td className="px-3 py-2 text-right">{fmt(l.service.price)}</td>}
+                    {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.cost)}</td>}
+                    {seesPrices && <td className="px-3 py-2 text-right">{fmt(l.price)}</td>}
                     {seesPrices && (
-                      <td className="px-3 py-2 text-right font-medium">{fmt(l.service.price * l.qty)}</td>
+                      <td className="px-3 py-2 text-right font-medium">{fmt(l.price * l.qty)}</td>
                     )}
                   </tr>
                 ))}
@@ -410,7 +410,7 @@ export default async function EventoDetailPage({ params }: Props) {
                   <tr key={l.id} className="hover:bg-muted/40 transition-colors">
                     <td className="px-3 py-2">{l.service.name}</td>
                     <td className="px-3 py-2 text-center">{l.qty}</td>
-                    <td className="px-3 py-2 text-right text-accent">-{fmt(l.service.price * l.qty)}</td>
+                    <td className="px-3 py-2 text-right text-accent">-{fmt(l.price * l.qty)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -510,7 +510,7 @@ export default async function EventoDetailPage({ params }: Props) {
                     <tr key={l.id} className="hover:bg-muted/40 transition-colors">
                       <td className="px-3 py-2 font-medium">{l.staff.name}</td>
                       <td className="px-3 py-2 text-muted-foreground">{l.staff.role ?? "—"}</td>
-                      {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.staff.hourlyRate)}</td>}
+                      {seesCosts && <td className="px-3 py-2 text-right">{fmt(l.hourlyRate)}</td>}
                       <td className="px-3 py-2 text-right">
                         {l.estMinutes != null ? `${formatHHMM(l.estMinutes)} hs` : "—"}
                       </td>
@@ -526,7 +526,7 @@ export default async function EventoDetailPage({ params }: Props) {
                       </td>
                       {seesCosts && (
                       <td className="px-3 py-2 text-right font-medium">
-                        {fmt(staffLineCost(l.staff.hourlyRate, minutes))}
+                        {fmt(staffLineCost(l.hourlyRate, minutes))}
                       </td>
                       )}
                       {seesCosts && (

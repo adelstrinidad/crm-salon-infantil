@@ -251,6 +251,10 @@ model EventService {
   eventId   String
   serviceId String
   qty       Int       @default(1)
+  // Per-unit cost/price in cents, snapshotted from the catalog when the service
+  // is added, so later catalog changes never move an existing event.
+  cost      Int
+  price     Int
   paid      Boolean   @default(false)
   paidAt    DateTime?
   // EGRESO movement that settled this prestador line (see EventProvider.paidMovementId).
@@ -270,6 +274,7 @@ model EventBonificado {
   eventId   String
   serviceId String
   qty       Int     @default(1)
+  price     Int     // cents per unit waived — what the event charges for the service
   event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
   service   Service @relation("BonificadoService", fields: [serviceId], references: [id])
 
@@ -336,6 +341,7 @@ model EventStaff {
   id            String    @id @default(cuid())
   eventId       String
   staffId       String
+  hourlyRate    Int                         // cents per hour — snapshot of Staff.hourlyRate at assignment
   estMinutes    Int?                        // estimated minutes at assignment
   actualMinutes Int?                        // real minutes logged after the event; null = unregistered
   paid          Boolean   @default(false)

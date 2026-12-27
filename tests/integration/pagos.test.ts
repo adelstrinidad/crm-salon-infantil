@@ -62,7 +62,7 @@ async function eventWithStaff(
   const link = await prisma.eventStaff.create({
     data: {
       eventId: event.id,
-      staffId: staff.id,
+      staffId: staff.id, hourlyRate: staff.hourlyRate,
       estMinutes: 300,
       actualMinutes: opts.actualMinutes === undefined ? 300 : opts.actualMinutes,
     },
@@ -76,7 +76,7 @@ async function eventWithPrestadorService(startAt = new Date("2026-06-10T15:00:00
   const prestador = await makeProvider();
   const service = await makeService({ cost: 30000, prestadorId: prestador.id });
   const link = await prisma.eventService.create({
-    data: { eventId: event.id, serviceId: service.id, qty: 1 },
+    data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 1 },
   });
   return { event, prestador, service, link };
 }
@@ -135,7 +135,7 @@ describe("getServicePrestadorPayments / markServicePaid", () => {
     // A service WITHOUT a prestador must NOT appear.
     const event = await makeEvent();
     const noPrestador = await makeService({}); // prestadorId null
-    await prisma.eventService.create({ data: { eventId: event.id, serviceId: noPrestador.id, qty: 1 } });
+    await prisma.eventService.create({ data: { eventId: event.id, serviceId: noPrestador.id, cost: noPrestador.cost, price: noPrestador.price, qty: 1 } });
 
     const rows = await getServicePrestadorPayments({});
     expect(rows).toHaveLength(1);
@@ -341,7 +341,7 @@ describe("settleServicePayment", () => {
     const prestador = await makeProvider();
     const service = await makeService({ cost: 30000, prestadorId: prestador.id });
     const link = await prisma.eventService.create({
-      data: { eventId: event.id, serviceId: service.id, qty: 3 },
+      data: { eventId: event.id, serviceId: service.id, cost: service.cost, price: service.price, qty: 3 },
     });
     const account = await makeAccount();
 
@@ -373,7 +373,7 @@ describe("settleServicePayment", () => {
     const event = await makeEvent();
     const noPrestador = await makeService({ cost: 10000 }); // prestadorId null
     const orphan = await prisma.eventService.create({
-      data: { eventId: event.id, serviceId: noPrestador.id, qty: 1 },
+      data: { eventId: event.id, serviceId: noPrestador.id, cost: noPrestador.cost, price: noPrestador.price, qty: 1 },
     });
     expect(await settleServicePayment(orphan.id, account.id)).toEqual({
       ok: false,

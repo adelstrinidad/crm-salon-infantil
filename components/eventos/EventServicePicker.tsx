@@ -17,7 +17,9 @@ import {
 type ServiceLine = {
   serviceId: string;
   qty: number;
-  service: { name: string; cost: number; price: number };
+  cost: number;
+  price: number;
+  service: { name: string };
 };
 
 type AvailableService = { id: string; name: string; cost: number; price: number };
@@ -60,8 +62,8 @@ export function EventServicePicker({ eventId, lines, available, showCosts = true
     setBusy(false);
   }
 
-  const totalCost = lines.reduce((s, l) => s + l.service.cost * l.qty, 0);
-  const totalPrice = lines.reduce((s, l) => s + l.service.price * l.qty, 0);
+  const totalCost = lines.reduce((s, l) => s + l.cost * l.qty, 0);
+  const totalPrice = lines.reduce((s, l) => s + l.price * l.qty, 0);
 
   return (
     <div className="space-y-4">
@@ -85,8 +87,8 @@ export function EventServicePicker({ eventId, lines, available, showCosts = true
               <tr key={l.serviceId} className="border-b">
                 <td className="py-1 pr-4">{l.service.name}</td>
                 <td className="py-1 pr-4">{l.qty}</td>
-                {showCosts && <td className="py-1 pr-4">{formatMoney(l.service.cost * l.qty)}</td>}
-                <td className="py-1 pr-4">{formatMoney(l.service.price * l.qty)}</td>
+                {showCosts && <td className="py-1 pr-4">{formatMoney(l.cost * l.qty)}</td>}
+                <td className="py-1 pr-4">{formatMoney(l.price * l.qty)}</td>
                 <td className="py-1">
                   <button
                     onClick={() => handleRemove(l.serviceId)}

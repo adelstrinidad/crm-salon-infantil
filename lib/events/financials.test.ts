@@ -24,7 +24,7 @@ describe("computeEventFinancials", () => {
   it("multiplies service price and cost by qty", () => {
     const f = computeEventFinancials({
       ...empty,
-      services: [{ qty: 3, service: { cost: 100, price: 250 } }],
+      services: [{ qty: 3, cost: 100, price: 250 }],
     });
     expect(f.servicePrice).toBe(750);
     expect(f.serviceCost).toBe(300);
@@ -57,8 +57,8 @@ describe("computeEventFinancials", () => {
   it("subtracts bonificados from the subtotal but not from cost", () => {
     const f = computeEventFinancials({
       ...empty,
-      services: [{ qty: 1, service: { cost: 200, price: 1000 } }],
-      bonificados: [{ qty: 2, service: { price: 150 } }],
+      services: [{ qty: 1, cost: 200, price: 1000 }],
+      bonificados: [{ qty: 2, price: 150 }],
     });
     expect(f.servicePrice).toBe(1000);
     expect(f.totalBonificado).toBe(300);
@@ -71,11 +71,11 @@ describe("computeEventFinancials", () => {
     const f = computeEventFinancials({
       ...empty,
       services: [
-        { qty: 2, service: { cost: 100, price: 300 } }, // price 600, cost 200
-        { qty: 1, service: { cost: 50, price: 200 } }, //  price 200, cost 50
+        { qty: 2, cost: 100, price: 300 }, // price 600, cost 200
+        { qty: 1, cost: 50, price: 200 }, //  price 200, cost 50
       ],
       providers: [{ cost: 400 }], // cost 400
-      bonificados: [{ qty: 1, service: { price: 100 } }], // bonificado 100
+      bonificados: [{ qty: 1, price: 100 }], // bonificado 100
     });
     expect(f.servicePrice).toBe(800);
     expect(f.serviceCost).toBe(250);
@@ -89,9 +89,9 @@ describe("computeEventFinancials", () => {
   it("can produce a negative profit when costs exceed the subtotal", () => {
     const f = computeEventFinancials({
       ...empty,
-      services: [{ qty: 1, service: { cost: 900, price: 1000 } }],
+      services: [{ qty: 1, cost: 900, price: 1000 }],
       providers: [{ cost: 500 }],
-      bonificados: [{ qty: 1, service: { price: 400 } }],
+      bonificados: [{ qty: 1, price: 400 }],
     });
     expect(f.subtotal).toBe(600); // 1000 - 400
     expect(f.totalCost).toBe(1400); // 900 + 500
@@ -102,11 +102,11 @@ describe("computeEventFinancials", () => {
   it("adds staff cost to totalCost and lowers profit, never touching subtotal", () => {
     const f = computeEventFinancials({
       ...empty,
-      services: [{ qty: 1, service: { cost: 0, price: 1000 } }],
+      services: [{ qty: 1, cost: 0, price: 1000 }],
       // 250000 cents/h × 300 min = 1.250.000 + 400000/h × 240 min = 1.600.000
       staff: [
-        { estMinutes: 300, actualMinutes: null, staff: { hourlyRate: 250000 } },
-        { estMinutes: 240, actualMinutes: null, staff: { hourlyRate: 400000 } },
+        { estMinutes: 300, actualMinutes: null, hourlyRate: 250000 },
+        { estMinutes: 240, actualMinutes: null, hourlyRate: 400000 },
       ],
     });
     expect(f.staffCost).toBe(1250000 + 1600000);
@@ -120,7 +120,7 @@ describe("computeEventFinancials", () => {
     const f = computeEventFinancials({
       ...empty,
       // estimate 300 min but real 330 min logged → bill the real hours.
-      staff: [{ estMinutes: 300, actualMinutes: 330, staff: { hourlyRate: 250000 } }],
+      staff: [{ estMinutes: 300, actualMinutes: 330, hourlyRate: 250000 }],
     });
     expect(f.staffCost).toBe(Math.round((250000 * 330) / 60)); // 1.375.000
   });
@@ -128,7 +128,7 @@ describe("computeEventFinancials", () => {
   it("treats unregistered staff (both minutes null) as zero cost", () => {
     const f = computeEventFinancials({
       ...empty,
-      staff: [{ estMinutes: null, actualMinutes: null, staff: { hourlyRate: 250000 } }],
+      staff: [{ estMinutes: null, actualMinutes: null, hourlyRate: 250000 }],
     });
     expect(f.staffCost).toBe(0);
   });
